@@ -26,6 +26,22 @@ def clip(text: str, max_chars: int) -> str:
     return text[:max_chars].rsplit(" ", 1)[0] + " ..."
 
 
+def clip_attachments(attachments: list[dict], max_chars: int) -> tuple[list[dict], bool]:
+    """Clip the attachments' contents to max_chars in total, in order; files past the budget
+    are dropped. Returns (attachments, was_cut)."""
+    kept, budget, was_cut = [], max_chars, False
+    for item in attachments:
+        content = item.get("content") or ""
+        if budget <= 0:
+            was_cut = was_cut or bool(content.strip())
+            continue
+        clipped = clip(content, budget)
+        was_cut = was_cut or clipped != content
+        kept.append({**item, "content": clipped})
+        budget -= len(clipped)
+    return kept, was_cut
+
+
 def format_attachments(attachments) -> str:
     """Join attached files into one labelled block for prompts."""
     parts = []
@@ -51,12 +67,6 @@ def text_normalization(user_text: str):
     text = re.sub(r"[ ]{2,}", " ", text)
 
     return text.strip()
-
-def user_text_split(user_text):
-# Split at ~5000 characters to Improve quality.
-    user_text_split = int(os.getenv("USER_TEXT_SPLIT", "5000"))
-    user_text_chunks = embeddings.chunk_user_prompt(user_text, chunk_size=user_text_split, chunk_overlap=int(user_text_split * 0.2))
-    return user_text_chunks
 
 def get_db(chroma_path: str, collection_name: str):
     """Initialize and return the ChromaDB collection for the specified style."""

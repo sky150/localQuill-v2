@@ -48,7 +48,7 @@ args = parser.parse_args()
 
 # Override the dev settings in .env before src.config reads them (load_dotenv keeps these).
 os.environ.update({"GRAMMAR_MODEL": args.model, "FEEDBACK_MODEL": args.model,
-                   "LIMIT_TOKEN_NUMBER": "0", "GRAMMAR_MAX_WORDS": "300"})
+                   "LIMIT_TOKEN_NUMBER": "0", "MAX_TEXT_LENGTH": "300"})
 
 from langchain_chroma import Chroma  # noqa: E402
 from langchain_ollama import ChatOllama  # noqa: E402

@@ -4,6 +4,7 @@ from pathlib import Path
 from src.config import TaskConfig
 from src.guardrails.containment import LEAK_MESSAGE, containment_note, leaked, new_canary
 from src.guardrails.notices import report_text
+from src.llm.cutoff import CutoffPolicy, reply_stats
 from src.rag.retriever import format_references, retrieve_reranked
 from src.tasks.utility import format_attachments, truncate_by_paragraph
 from langchain_core.output_parsers import StrOutputParser
@@ -55,11 +56,14 @@ class Task:
     max_words: int | None = None            # None = no truncation
     uses_context_as_text = False            # attached files replace the text to review
     contain_untrusted = False               # add the security note + canary (not for autocomplete)
+    report_cutoff = True                    # warn when the context or token cap cut the reply
 
-    def __init__(self, model, config: TaskConfig, style: str = "formal"):
+    def __init__(self, model, config: TaskConfig, style: str = "formal",
+                 context_tokens: int | None = None):
         self.model = model
         self.config = config
         self.style = style
+        self.cutoff_policy = CutoffPolicy(context_tokens)
         self.chain = model | StrOutputParser()
                         # Build the chain with the prompt, model, and output parser
                         # Pipe prompt, since langchain allows chaining the prompt through the model and output parser
@@ -111,16 +115,23 @@ class Task:
             note=opts.get("note") or "none",
         )
 
+    def limit_context(self, context: list[dict] | None) -> tuple[list[dict] | None, list[str]]:
+        """Attachments as the prompt will use them, plus notes for the reply about what was cut.
+        Tasks that read attachments beside the text (Q&A) override this."""
+        return context, []
+
     def run(self, text, **opts) -> str:
-        context = opts.pop("context", None)
-        was_cut = False
+        context, notes = self.limit_context(opts.pop("context", None))
         if self.uses_context_as_text and context:
             opts["note"] = text.strip()
             text = format_attachments(context)
         if self.max_words:
             text, was_cut = truncate_by_paragraph(text, self.max_words)
             logger.info(f"[{self.name}] words sent: {len(text.split())} | cut: {was_cut}")
-            
+            if was_cut:
+                notes.append(f"Note: input was cut at about {self.max_words} words "
+                             f"(MAX_TEXT_LENGTH). Later text was not processed.")
+
         prompt = self.build_prompt(text, context=context, **opts)
         canary = None
         if self.contain_untrusted:
@@ -128,17 +139,27 @@ class Task:
             prompt += containment_note(canary)
         logger.info(f"[{self.name}] prompt chars: {len(prompt)}")
         
-        # Invoke the model
+        # The model is called without self.chain: its StrOutputParser drops the token counts
+        # and stop reason that the cutoff check needs.
         time_start = time.time()
-        result = self.chain.invoke(prompt)
+        message = self.model.invoke(prompt)
         time_passed = time.time() - time_start
-        logger.info(f"[{self.name}] response time: {time_passed:.2f}s")
+        result = StrOutputParser().invoke(message)
+        stats = reply_stats(message, prompt)
+        logger.info(f"[{self.name}] response time: {time_passed:.2f}s | tokens: "
+                    f"{stats.input_tokens} prompt + {stats.output_tokens} reply of "
+                    f"{self.cutoff_policy.context_tokens} | stop: {stats.stop_reason}")
+        cutoff = self.cutoff_policy.decide(stats)
+        for warning in cutoff.warnings:
+            logger.warning(f"[{self.name}] {warning}")
 
         if canary and leaked(canary, result):
             logger.warning(f"[{self.name}] canary found in output; reply withheld")
             report_text("output", LEAK_MESSAGE)
             return LEAK_MESSAGE
 
-        if was_cut:
-            result += f"\n\n---\nNote: input was cut at about {self.max_words} words. Later text was not processed."
+        if self.report_cutoff:
+            notes += cutoff.warnings
+        for note in notes:
+            result += f"\n\n---\n{note}"
         return result + f"\n\n---\nResponse time: {time_passed:.2f}s"

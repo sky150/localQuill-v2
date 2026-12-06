@@ -1,10 +1,10 @@
-import os
+from src.config import MAX_TEXT_LENGTH
 from .base import Task
 
 
 class GrammarTask(Task):
     name = "grammar"
-    max_words = int(os.getenv("GRAMMAR_MAX_WORDS", "1000"))
+    max_words = MAX_TEXT_LENGTH
     retrieval_query = "grammar punctuation tense agreement comma splice sentence structure"
     query_focus = "grammar and punctuation"
     problem_labels = [  # guide topics the model picks from to search the style guides

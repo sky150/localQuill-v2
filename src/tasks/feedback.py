@@ -1,5 +1,6 @@
 import logging
 from .base import Task, join_guidelines
+from src.config import MAX_TEXT_LENGTH
 from src.rag.retriever import retrieve_from
 
 logger = logging.getLogger(__name__)
@@ -7,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 class FeedbackTask(Task):
     name = "feedback"
-    max_words = None
+    max_words = MAX_TEXT_LENGTH
     retrieval_query = "style tone register passive voice word choice clarity ambiguity readability"
     query_focus = "style, tone and structure"
     # Guide topics (style guides in data/styles/) the model picks from to search them.
