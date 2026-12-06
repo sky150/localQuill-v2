@@ -50,9 +50,13 @@ def _env_bool(name: str) -> bool:
     return os.getenv(name, "false").strip().lower() == "true"
 
 VERBOSE = _env_bool("VERBOSE")
+# Words of the text that grammar and feedback process. Longer text is cut at a paragraph
+# break and the reply says so.
+MAX_TEXT_LENGTH = int(os.getenv("MAX_TEXT_LENGTH") or 2500)
+# Characters of the attached files that Q&A reads, shared across all of them.
+QA_MAX_CHARS = int(os.getenv("QA_MAX_CHARS") or 4000)
 KEEP_ALIVE = os.getenv("KEEP_ALIVE", "").strip()
 LIMIT_TOKEN_NUMBER = int(os.getenv("LIMIT_TOKEN_NUMBER") or 0) or None  # None = no cap
-NUM_CTX = int(os.getenv("NUM_CTX") or 4096)  # Ollama context window (prompt + answer), in tokens
 
 
 
