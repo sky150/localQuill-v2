@@ -1,10 +1,9 @@
-import httpx
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from ollama import ResponseError
 
 from src.api.schemas import AutocompleteRequest
 from src.config import STYLE_COLLECTIONS
+from src.llm.completion import CompletionUnavailable
 from src.tasks import get_task
 
 router = APIRouter(prefix="/api/autocomplete", tags=["autocomplete"])
@@ -21,7 +20,7 @@ async def autocomplete(request: AutocompleteRequest):
     # Once streaming starts the status is 200, so connection errors must surface before it.
     try:
         first = await anext(tokens, "")
-    except (ConnectionError, httpx.ConnectError, httpx.ConnectTimeout, ResponseError) as e:
+    except CompletionUnavailable as e:
         raise HTTPException(status_code=503, detail=f"LLM unavailable: {e}") from e
 
     async def body():

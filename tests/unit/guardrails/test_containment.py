@@ -88,6 +88,4 @@ class TestContainedTasks:
 def test_autocomplete_prompt_is_untouched():
     """Autocomplete continues the user's text, so nothing may be appended to it."""
     task = make(AutocompleteTask)
-    task.template = "{text}"
-    task.run("The rain began to")
-    assert task.model.prompt == "The rain began to"
+    assert task.build_prompt("The rain began to") == "The rain began to"

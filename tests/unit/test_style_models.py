@@ -17,6 +17,8 @@ from src.api.main import app
 
 STYLES = ("formal", "fiction")
 EVALUATED_TASKS = ("grammar", "qa", "feedback")
+# Autocomplete was not evaluated; its model is picked by hand but still set per provider file.
+FILE_TASKS = (*EVALUATED_TASKS, "autocomplete")
 PROVIDERS = ("ollama", "lmstudio")
 
 FAKE_MODELS = {
@@ -50,6 +52,7 @@ def no_env_overrides(monkeypatch):
     for task in config.TASKS:
         monkeypatch.delenv(f"{task.upper()}_MODEL", raising=False)
         monkeypatch.delenv(f"{task.upper()}_TEMPERATURE", raising=False)
+        monkeypatch.delenv(f"{task.upper()}_MAX_TOKENS", raising=False)
 
 
 @pytest.fixture
@@ -60,10 +63,10 @@ def fake_models(monkeypatch):
 # The JSON files
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-def test_file_names_every_style_and_evaluated_task(provider):
+def test_file_names_every_style_and_file_task(provider):
     """get_config ignores a misspelled name and falls back to TASKS, so only this test catches it."""
     names = {style: set(tasks) for style, tasks in read_models(provider).items()}
-    assert names == {style: set(EVALUATED_TASKS) for style in STYLES}
+    assert names == {style: set(FILE_TASKS) for style in STYLES}
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
