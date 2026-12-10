@@ -2,6 +2,7 @@ import logging
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
+from src.llm.completion import Completer, OllamaCompleter, OpenAICompatibleCompleter
 from src.config import (
     get_config, OLLAMA_URL, LMSTUDIO_URL, OPENAI_API_KEY,
     VERBOSE, KEEP_ALIVE, LIMIT_TOKEN_NUMBER, PROVIDER,
@@ -90,3 +91,17 @@ def get_model(task_name: str, style: str = "formal", cfg=None, provider: str | N
         f"temp={cfg.temperature} collection={cfg.collection} top_k={cfg.top_k}")
 
     return build(cfg)
+
+COMPLETERS = {
+    "ollama": lambda: OllamaCompleter(OLLAMA_URL),
+    "lmstudio": lambda: OpenAICompatibleCompleter(LMSTUDIO_URL, api_key="lm-studio"),
+}
+
+
+def get_completer(provider: str | None = None) -> Completer:
+    provider = provider or PROVIDER
+    try:
+        return COMPLETERS[provider]()
+    except KeyError:
+        raise ValueError(f"Autocomplete has no completion backend for provider '{provider}'. "
+                         f"Use one of: {list(COMPLETERS)}")

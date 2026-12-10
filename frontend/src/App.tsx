@@ -6,6 +6,7 @@ import Editor from './components/Editor'
 import Sidebar, { type UploadEntry } from './components/Sidebar'
 import { api, type ApiConfig, type DocumentInfo, type FileNode } from './lib/api'
 import { collectFilePaths, findNode, topLevelNames, uniqueName } from './lib/tree'
+import { loadStyle, resolveStyle, saveStyle } from './lib/style'
 
 let uploadCounter = 0
 
@@ -55,6 +56,12 @@ export default function App() {
   const [chatWidth, setChatWidth] = useState(() =>
     readWidth('lq.chat-width', CHAT_DEFAULT),
   )
+  const [style, setStyle] = useState(loadStyle)
+  const activeStyle = resolveStyle(config, style)
+  const chooseStyle = (next: string) => {
+    setStyle(next)
+    saveStyle(next)
+  }
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const widthsRef = useRef({ sidebar: sidebarWidth, chat: chatWidth })
 
@@ -409,6 +416,8 @@ export default function App() {
         openFiles={openFiles}
         activeId={activePath}
         content={content}
+        style={activeStyle}
+        autocompleteDelayMs={config?.autocomplete_delay_ms ?? 250}
         wordCount={wordCount}
         onSelect={openFile}
         onClose={closeTab}
@@ -424,6 +433,8 @@ export default function App() {
           files={contextFiles}
           task={chatTask}
           onTaskChange={setChatTask}
+          style={activeStyle}
+          onStyleChange={chooseStyle}
           attached={attached}
           onAttach={(path) =>
             setAttached((current) =>

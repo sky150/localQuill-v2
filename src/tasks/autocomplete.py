@@ -1,17 +1,15 @@
-import logging
 from collections.abc import AsyncIterator
-import ollama
-from src.config import OLLAMA_URL
+from contextlib import aclosing
+
+from src.llm.completion import Completer, CompletionChunk, CompletionRequest
+from src.llm.factory import get_completer
 from .base import Task
 
-logger = logging.getLogger(__name__)
-
-PREFIX_WORDS = 160                      # ~260 tokens before the cursor
-SENTENCE_END = (".", "!", "?", "…")
+PREFIX_WORDS = 160
+SENTENCE_END = (".", "!", "?", "\u2026")
 
 
 def tail_by_paragraph(text: str, max_words: int) -> str:
-    """Whole paragraphs from the END until max_words (mirror of truncate_by_paragraph)."""
     kept, count = [], 0
     for para in reversed(text.split("\n")):
         n = len(para.split())
@@ -25,7 +23,6 @@ def tail_by_paragraph(text: str, max_words: int) -> str:
 
 
 def finish(completion: str, done_reason: str | None) -> str:
-    """Cut at the first sentence end; if the token cap hit, drop the half word at the end."""
     for i, ch in enumerate(completion):
         if ch in SENTENCE_END:
             return completion[: i + 1]
@@ -38,28 +35,46 @@ class AutocompleteTask(Task):
     name = "autocomplete"
     report_cutoff = False
 
-    def __init__(self, model, config, style="formal", context_tokens=None):
+    def __init__(self, model, config, style="formal", context_tokens=None,
+                 completer: Completer | None = None):
         super().__init__(model, config, style, context_tokens)
-        self.client = ollama.AsyncClient(host=OLLAMA_URL)   # raw generate, no chat template
+        self.completer = completer or get_completer()
         self.last_done_reason: str | None = None
 
     def build_prompt(self, text, **opts) -> str:
-        # No trailing space: the model's tokens carry their own leading space (" word")
+        # No trailing space: the model's tokens carry their own leading space (" word").
         return tail_by_paragraph(text, PREFIX_WORDS).rstrip(" ")
 
-    async def stream(self, text: str) -> AsyncIterator[str]:
-        stream = await self.client.generate(
+    def _chunks(self, text: str) -> AsyncIterator[CompletionChunk]:
+        return self.completer.stream(CompletionRequest(
             model=self.config.model, prompt=self.build_prompt(text),
-            raw=True, stream=True, keep_alive="30m",
-            options={"temperature": self.config.temperature,
-                     "num_predict": self.config.max_tokens or 20,
-                     "num_ctx": 1024,              # fixed: a changing num_ctx reloads the model
-                     "stop": ["\n"]},            # never run into the next paragraph
-        )
-        async for chunk in stream:
-            if chunk.done:
-                self.last_done_reason = chunk.done_reason
-            yield chunk.response
+            temperature=self.config.temperature, max_tokens=self.config.max_tokens or 20,
+            stop=("\n",), num_ctx=1024, keep_alive="30m",
+        ))
+
+    async def stream(self, text: str) -> AsyncIterator[str]:
+        async with aclosing(self._chunks(text)) as chunks:
+            async for chunk in chunks:
+                if chunk.done:
+                    self.last_done_reason = chunk.done_reason
+                yield chunk.text
+
+    async def suggest(self, text: str) -> AsyncIterator[str]:
+        """finish() while streaming: holds back the last word until the model ends it."""
+        pending = ""
+        async with aclosing(self._chunks(text)) as chunks:
+            async for chunk in chunks:
+                pending += chunk.text
+                for i, ch in enumerate(pending):
+                    if ch in SENTENCE_END:
+                        yield pending[: i + 1]
+                        return
+                head, sep, tail = pending.rpartition(" ")
+                if head:
+                    yield head
+                pending = sep + tail
+                if chunk.done and chunk.done_reason != "length" and pending:
+                    yield pending
 
     def run(self, text, **opts) -> str:
-        raise NotImplementedError("autocomplete streams; call stream()")
+        raise NotImplementedError("autocomplete streams; call stream() or suggest()")

@@ -30,13 +30,11 @@ async def main(message: cl.Message):
     task = get_task(s["task"], style=s["style"])
 
     if s["task"] == "autocomplete":
-        # Logs prompt sent to Ollama. Click on expand prompt to see everything sent to Ollama
         prompt = task.build_prompt(message.content)
         async with cl.Step(name="prompt", type="tool") as step:
             step.output = f"```text\n{prompt}\n```\nlast 40 chars: `{prompt[-40:]!r}`"
 
         msg = cl.Message(content="")
-        # print("message: ", msg)
         start, ttft, raw = time.perf_counter(), None, ""
         async for tok in task.stream(message.content):
             if ttft is None:
@@ -44,7 +42,6 @@ async def main(message: cl.Message):
             raw += tok
             await msg.stream_token(tok)
         done = finish(raw, task.last_done_reason)
-        # print("finish:", done)
         await msg.stream_token(
             f"\n\n---\nfinished: `{done}`\nstop: {task.last_done_reason} | "
             f"TTFT {ttft or 0:.2f}s | total {time.perf_counter() - start:.2f}s")

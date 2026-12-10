@@ -4,7 +4,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routers import chat, documents, files, meta
+from src.api.routers import chat, documents, files, meta, autocomplete
 from src.config import VERBOSE
 
 # Uvicorn sets up only its own loggers, so without this the app's logger.info lines are dropped.
@@ -22,6 +22,7 @@ app.include_router(meta.router)
 app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(files.router)
+app.include_router(autocomplete.router)
 
 _origins = [
     origin.strip()

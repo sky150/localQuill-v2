@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { api, type ApiConfig, type ChatMessage, type Notice } from '../lib/api'
+import { DEFAULT_STYLES } from '../lib/style'
 import { ArrowUp, AtSign, FileText, ShieldAlert, X } from './icons'
 
 export type ChatTask = 'qa' | 'grammar' | 'feedback'
@@ -14,26 +15,6 @@ const MODES: { label: string; task: ChatTask }[] = [
   { label: 'Feedback', task: 'feedback' },
 ]
 
-const STYLE_KEY = 'localquill.style'
-const DEFAULT_STYLES = ['formal', 'fiction']
-
-// Browser storage can be blocked (private windows, cleared site data); the default style is used then.
-function loadStyle(): string {
-  try {
-    return localStorage.getItem(STYLE_KEY) ?? DEFAULT_STYLES[0]
-  } catch {
-    return DEFAULT_STYLES[0]
-  }
-}
-
-function saveStyle(style: string) {
-  try {
-    localStorage.setItem(STYLE_KEY, style)
-  } catch {
-    // Not persisted; the choice still holds until the page reloads.
-  }
-}
-
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 type ChatProps = {
@@ -41,6 +22,8 @@ type ChatProps = {
   files: string[]
   task: ChatTask
   onTaskChange: (task: ChatTask) => void
+  style: string
+  onStyleChange: (style: string) => void
   attached: string[]
   onAttach: (path: string) => void
   onDetach: (path: string) => void
@@ -51,6 +34,8 @@ export default function Chat({
   files,
   task,
   onTaskChange,
+  style: activeStyle,
+  onStyleChange,
   attached,
   onAttach,
   onDetach,
@@ -59,19 +44,11 @@ export default function Chat({
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [style, setStyle] = useState(loadStyle)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const mode = MODES.find((entry) => entry.task === task) ?? MODES[0]
   const styles = config?.styles?.length ? config.styles : DEFAULT_STYLES
-  // A stored style the API no longer offers falls back to the first one.
-  const activeStyle = styles.includes(style) ? style : styles[0]
   const model = config?.tasks[activeStyle]?.[task]?.model ?? 'model'
-
-  const chooseStyle = (next: string) => {
-    setStyle(next)
-    saveStyle(next)
-  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
@@ -126,7 +103,7 @@ export default function Chat({
           {styles.map((entry) => (
             <button
               key={entry}
-              onClick={() => chooseStyle(entry)}
+              onClick={() => onStyleChange(entry)}
               aria-pressed={entry === activeStyle}
               title={`Use the ${entry} style guides and editing rules`}
               className={`rounded-full px-2.5 py-0.5 text-[12px] whitespace-nowrap transition-colors ${

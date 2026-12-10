@@ -1,4 +1,14 @@
+import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { api } from '../lib/api'
 import { X } from './icons'
+
+// Ghost text and textarea must wrap identically; scrollbar-gutter keeps their widths equal.
+const TEXT_LAYOUT =
+  'whitespace-pre-wrap break-words text-[15.5px] leading-[1.75] [scrollbar-gutter:stable]'
+
+// Shown only while the text still equals base, so any edit or file switch hides it.
+type Suggestion = { base: string; text: string }
 
 export type OpenFile = { id: string; name: string }
 
@@ -7,6 +17,8 @@ type EditorProps = {
   activeId: string | null
   content: string
   wordCount: number
+  style: string
+  autocompleteDelayMs: number
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onChange: (value: string) => void
@@ -17,12 +29,74 @@ export default function Editor({
   activeId,
   content,
   wordCount,
+  style,
+  autocompleteDelayMs,
   onSelect,
   onClose,
   onChange,
 }: EditorProps) {
   const activeName =
     openFiles.find((file) => file.id === activeId)?.name ?? null
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const ghostRef = useRef<HTMLDivElement>(null)
+  const requestRef = useRef<AbortController | null>(null)
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  const ghost = suggestion?.base === content ? suggestion.text : ''
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea || !content.trim()) return
+    const timer = setTimeout(() => {
+      const atEnd =
+        textarea.selectionStart === content.length && textarea.selectionEnd === content.length
+      if (document.activeElement !== textarea || !atEnd) return
+      const controller = new AbortController()
+      requestRef.current = controller
+      const endsWithSpace = /\s$/.test(content)
+      api
+        .autocomplete(content, style, controller.signal, (soFar) => {
+          setSuggestion({ base: content, text: endsWithSpace ? soFar.trimStart() : soFar })
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) console.warn('autocomplete failed', error)
+        })
+    }, autocompleteDelayMs)
+    return () => {
+      clearTimeout(timer)
+      requestRef.current?.abort()
+      requestRef.current = null
+    }
+  }, [content, style, activeId, autocompleteDelayMs])
+
+  const dismiss = () => {
+    requestRef.current?.abort()
+    requestRef.current = null
+    setSuggestion(null)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!ghost) return
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      setSuggestion(null)
+      onChange(content + ghost)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      dismiss()
+    }
+  }
+
+  const handleSelect = () => {
+    const textarea = textareaRef.current
+    if (ghost && textarea && textarea.selectionStart !== content.length) dismiss()
+  }
+
+  const syncScroll = () => {
+    if (ghostRef.current && textareaRef.current) {
+      ghostRef.current.scrollTop = textareaRef.current.scrollTop
+    }
+  }
 
   return (
     <section className="rise rise-2 flex h-full min-w-0 flex-1 flex-col border-x border-line bg-base-950">
@@ -66,13 +140,27 @@ export default function Editor({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto h-full max-w-[78ch] px-8 py-6">
-            <textarea
-              value={content}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder="Start writing…"
-              aria-label="File contents"
-              className="h-full w-full resize-none bg-transparent text-[15.5px] leading-[1.75] text-text outline-none placeholder:text-muted/60"
-            />
+            <div className="relative h-full">
+              <div
+                ref={ghostRef}
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 overflow-hidden ${TEXT_LAYOUT}`}
+              >
+                <span className="invisible">{content}</span>
+                <span className="text-muted">{ghost}</span>
+              </div>
+              <textarea
+                ref={textareaRef}
+                value={content}
+                onChange={(event) => onChange(event.target.value)}
+                onKeyDown={handleKeyDown}
+                onSelect={handleSelect}
+                onScroll={syncScroll}
+                placeholder="Start writing…"
+                aria-label="File contents"
+                className={`relative h-full w-full resize-none bg-transparent text-text outline-none placeholder:text-muted/60 ${TEXT_LAYOUT}`}
+              />
+            </div>
           </div>
         </div>
       )}

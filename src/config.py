@@ -69,6 +69,7 @@ MAX_TEXT_LENGTH = int(os.getenv("MAX_TEXT_LENGTH") or 2500)
 # Characters of the attached files that Q&A reads, shared across all of them.
 QA_MAX_CHARS = int(os.getenv("QA_MAX_CHARS") or 4000)
 KEEP_ALIVE = os.getenv("KEEP_ALIVE", "").strip()
+AUTOCOMPLETE_DELAY_MS = int(os.getenv("AUTOCOMPLETE_DELAY_MS") or 250)
 LIMIT_TOKEN_NUMBER = int(os.getenv("LIMIT_TOKEN_NUMBER") or 0) or None  # None = no cap
 
 
@@ -85,5 +86,7 @@ def get_config(task: str, style: str = DEFAULT_STYLE) -> TaskConfig:
         config = replace(config, model=env_model)
     if env_temperature := os.getenv(f"{task.upper()}_TEMPERATURE"):
         config = replace(config, temperature=float(env_temperature))
+    if env_max_tokens := os.getenv(f"{task.upper()}_MAX_TOKENS"):
+        config = replace(config, max_tokens=int(env_max_tokens))
         
     return config
