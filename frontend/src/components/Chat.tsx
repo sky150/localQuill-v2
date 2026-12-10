@@ -63,10 +63,10 @@ export default function Chat({
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const mode = MODES.find((entry) => entry.task === task) ?? MODES[0]
-  const model = config?.tasks[task]?.model ?? 'model'
   const styles = config?.styles?.length ? config.styles : DEFAULT_STYLES
   // A stored style the API no longer offers falls back to the first one.
   const activeStyle = styles.includes(style) ? style : styles[0]
+  const model = config?.tasks[activeStyle]?.[task]?.model ?? 'model'
 
   const chooseStyle = (next: string) => {
     setStyle(next)

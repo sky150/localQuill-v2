@@ -1,7 +1,9 @@
 # per-task model, temperature, prompt (replaces base_models_dispro1.json)
 
+import json
 import os
 from dataclasses import dataclass, replace
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -33,7 +35,8 @@ class TaskConfig:
     think: bool | None = None         # False = thinking off (Ollama); None = model default
 
 
-# Defaults per task
+# Defaults per task. The model and temperature here apply when models.<provider>.json has no entry:
+# for test and autocomplete, and for every task with LLM_PROVIDER=openai.
 TASKS: dict[str, TaskConfig] = {
     "test": TaskConfig(model="qwen2.5-coder-0.5b-instruct", temperature=0.1),   # Test purposes -> Setting for LMStudio Integration Test
     "grammar": TaskConfig(model="qwen3.5:4b", collection="style", temperature=0.1, think=False),
@@ -41,6 +44,16 @@ TASKS: dict[str, TaskConfig] = {
     "feedback": TaskConfig(model="qwen3.5:4b", collection="style", temperature=0.3, think=False),
     "autocomplete": TaskConfig(model="gemma4:e2b", temperature=0.5, max_tokens=20),
 }
+
+def _load_style_models(provider: str) -> dict[str, dict[str, dict]]:
+    """Read the best model and temperature per style and task: {style: {task: {model, temperature}}}.
+    The values are the top local models in data/eval/results/<task>/<style>/ranking.csv.
+    """
+    path = Path(__file__).with_name(f"models.{provider}.json")
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+STYLE_MODELS = _load_style_models(PROVIDER)
 
 # Which Chroma collection holds the guides for each style
 STYLE_COLLECTIONS = {"formal": "formal", "fiction": "fiction"}
@@ -61,14 +74,13 @@ LIMIT_TOKEN_NUMBER = int(os.getenv("LIMIT_TOKEN_NUMBER") or 0) or None  # None =
 
 
 def get_config(task: str, style: str = DEFAULT_STYLE) -> TaskConfig:
-    """Return the config for a task, with style overrides and env fallbacks applied."""
-    config = TASKS[task]
-    # Style Overrides (Set models for subtasks. )
+    """Return the config for a task. Later sources win: TASKS, models.<provider>.json, .env."""
+    config = replace(TASKS[task], **STYLE_MODELS.get(style, {}).get(task, {}))
 
     if config.collection == "style":
         config = replace(config, collection=STYLE_COLLECTIONS.get(style, DEFAULT_STYLE))
 
-    # Checks for models like (GRAMMAR_MODEL) to override the model for the grammar task
+    # GRAMMAR_MODEL and the like force one model for a task in both styles
     if env_model := os.getenv(f"{task.upper()}_MODEL"):
         config = replace(config, model=env_model)
     if env_temperature := os.getenv(f"{task.upper()}_TEMPERATURE"):

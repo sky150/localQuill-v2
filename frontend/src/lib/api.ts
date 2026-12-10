@@ -39,7 +39,7 @@ export type TaskInfo = {
 
 export type ApiConfig = {
   styles: string[]
-  tasks: Record<string, TaskInfo>
+  tasks: Record<string, Record<string, TaskInfo>> // style -> task
   upload_extensions: string[]
   upload_max_mb: number
   guardrails: boolean
