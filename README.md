@@ -153,7 +153,7 @@ uv run chainlit run src/chainlit/app.py
 uv run chainlit run src/chainlit/app.py
 ```
 
-Open your browser to `http://localhost:8000` and start writing!
+Open your browser to [http://localhost:8000](http://localhost:8000) and start writing!
 
 ## Run with Docker
 
