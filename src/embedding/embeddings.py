@@ -2,7 +2,6 @@ import os
 from dotenv import load_dotenv
 from langchain_ollama import OllamaEmbeddings
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter 
 
 
 load_dotenv()
@@ -27,17 +26,4 @@ def get_embedding_function(logger=None):
 
     else:
         raise ValueError(f"Unknown embedding provider: {provider}")
-    
 
-
-
-
-def chunk_user_prompt(text: str, chunk_size: int, chunk_overlap: int):
-    """Splits the user prompt into chunks of a specified size based on words with a specified overlap."""
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        separators=["\n\n", "\n", ". " " ", ""]
-    )
-
-    return splitter.split_text(text)

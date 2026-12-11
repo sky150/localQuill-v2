@@ -42,14 +42,16 @@ def health():
 @router.get("/config", response_model=ConfigResponse)
 def config():
     tasks = {}
-    for name in TASKS:
-        task_config = get_config(name)
-        tasks[name] = TaskInfo(
-            model=task_config.model,
-            temperature=task_config.temperature,
-            collection=task_config.collection,
-            top_k=task_config.top_k,
-        )
+    for style in STYLE_COLLECTIONS:
+        tasks[style] = {}
+        for name in TASKS:
+            task_config = get_config(name, style)
+            tasks[style][name] = TaskInfo(
+                model=task_config.model,
+                temperature=task_config.temperature,
+                collection=task_config.collection,
+                top_k=task_config.top_k,
+            )
     return ConfigResponse(
         styles=list(STYLE_COLLECTIONS),
         tasks=tasks,

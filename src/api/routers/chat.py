@@ -11,12 +11,12 @@ from src.config import STYLE_COLLECTIONS, TASKS
 from src.tasks import get_task
 from src.guardrails import screen_attachments, screen_history, screen_user_text
 from src.guardrails.notices import collect_notices
-from src.tasks.utility import clip
 from src.workspace import files
 
 logger = logging.getLogger(__name__)
 
-CONTEXT_CHAR_LIMIT = 4000
+# Files go to the task whole: each task applies its own limit (MAX_TEXT_LENGTH, QA_MAX_CHARS)
+# and says in the reply when it cut. A clip here would cut silently, before the task's limit.
 MAX_CONTEXT_FILES = 3
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -36,10 +36,11 @@ def _load_context(paths: list[str]) -> list[dict]:
             {
                 "name": os.path.basename(path),
                 "path": path,
-                "content": clip(content, CONTEXT_CHAR_LIMIT),
+                "content": content,
             }
         )
-    return screen_attachments(context)   # scans what the model would receive
+    # Scans the whole file, a superset of what the task passes on; the classifier caps its windows.
+    return screen_attachments(context)
 
 
 @router.post("", response_model=ChatResponse)

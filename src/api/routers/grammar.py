@@ -14,7 +14,7 @@ from src.guardrails import screen_attachments
 from src.guardrails.containment import LEAK_MESSAGE
 from src.guardrails.notices import collect_notices
 from src.tasks import get_task
-from src.tasks.grammar import EmptyCorrection, ReplyWithheld
+from src.tasks.grammar import EmptyCorrection, IncompleteCorrection, ReplyWithheld
 from src.tasks.utility import paragraph_cut
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,8 @@ async def check_grammar(request: GrammarRequest):
         result = await asyncio.to_thread(task.correct, request.text)
     except ReplyWithheld as e:
         raise HTTPException(status_code=422, detail=LEAK_MESSAGE) from e
+    except IncompleteCorrection as e:
+        raise HTTPException(status_code=413, detail=str(e)) from e
     except EmptyCorrection as e:
         raise HTTPException(
             status_code=502, detail="The model returned no correction. Please try again."

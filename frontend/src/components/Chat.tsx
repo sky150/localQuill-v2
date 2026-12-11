@@ -14,6 +14,28 @@ const MODES: { label: string; task: ChatTask }[] = [
   { label: 'Feedback', task: 'feedback' },
 ]
 
+const STYLE_KEY = 'localquill.style'
+const DEFAULT_STYLES = ['formal', 'fiction']
+
+// Browser storage can be blocked (private windows, cleared site data); the default style is used then.
+function loadStyle(): string {
+  try {
+    return localStorage.getItem(STYLE_KEY) ?? DEFAULT_STYLES[0]
+  } catch {
+    return DEFAULT_STYLES[0]
+  }
+}
+
+function saveStyle(style: string) {
+  try {
+    localStorage.setItem(STYLE_KEY, style)
+  } catch {
+    // Not persisted; the choice still holds until the page reloads.
+  }
+}
+
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
 type ChatProps = {
   config: ApiConfig | null
   files: string[]
@@ -40,10 +62,19 @@ export default function Chat({
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [style, setStyle] = useState(loadStyle)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const mode = MODES.find((entry) => entry.task === task) ?? MODES[0]
-  const model = config?.tasks[task]?.model ?? 'model'
+  const styles = config?.styles?.length ? config.styles : DEFAULT_STYLES
+  // A stored style the API no longer offers falls back to the first one.
+  const activeStyle = styles.includes(style) ? style : styles[0]
+  const model = config?.tasks[activeStyle]?.[task]?.model ?? 'model'
+
+  const chooseStyle = (next: string) => {
+    setStyle(next)
+    saveStyle(next)
+  }
 
   const [seenInbox, setSeenInbox] = useState(0)
   if (inbox && inbox.id !== seenInbox) {
@@ -70,7 +101,7 @@ export default function Chat({
     try {
       const response = await api.chat({
         task,
-        style: 'formal',
+        style: activeStyle,
         text,
         history,
         contextPaths: attached,
@@ -92,10 +123,31 @@ export default function Chat({
   return (
     <aside className="rise rise-3 flex h-full min-h-0 flex-col bg-base-900">
       {/* header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
-        <span className="rounded-full border border-line px-2 py-0.5 text-[12px] text-muted">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
+        <span className="min-w-0 truncate rounded-full border border-line px-2 py-0.5 text-[12px] text-muted">
           {model}
         </span>
+        <div
+          className="flex shrink-0 rounded-full border border-line p-0.5"
+          role="group"
+          aria-label="Writing style"
+        >
+          {styles.map((entry) => (
+            <button
+              key={entry}
+              onClick={() => chooseStyle(entry)}
+              aria-pressed={entry === activeStyle}
+              title={`Use the ${entry} style guides and editing rules`}
+              className={`rounded-full px-2.5 py-0.5 text-[12px] whitespace-nowrap transition-colors ${
+                entry === activeStyle
+                  ? 'bg-accent font-semibold text-base-950'
+                  : 'text-muted hover:text-text'
+              }`}
+            >
+              {capitalize(entry)}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* conversation */}

@@ -89,7 +89,7 @@ class TaskInfo(BaseModel):
 
 class ConfigResponse(BaseModel):
     styles: list[str]
-    tasks: dict[str, TaskInfo]
+    tasks: dict[str, dict[str, TaskInfo]]  # style -> task
     upload_extensions: list[str]
     upload_max_mb: int
     guardrails: bool

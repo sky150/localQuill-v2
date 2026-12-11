@@ -11,6 +11,7 @@ let uploadCounter = 0
 
 const SIDEBAR_DEFAULT = 280
 const CHAT_DEFAULT = 360
+const CONFIG_RETRY_MS = 5000
 
 function readWidth(key: string, fallback: number) {
   const value = Number(localStorage.getItem(key))
@@ -109,11 +110,33 @@ export default function App() {
   useEffect(() => {
     void refreshTree().catch((reason: Error) => setError(reason.message))
     void refreshDocuments().catch((reason: Error) => setError(reason.message))
-    void api
-      .getConfig()
-      .then(setConfig)
-      .catch((reason: Error) => setError(reason.message))
   }, [refreshTree, refreshDocuments])
+
+  // The backend can start after this page or restart with other models while the tab stays open,
+  // so the config reloads on focus and retries after a failure. Only the first failure is shown.
+  useEffect(() => {
+    let active = true
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const loadConfig = async () => {
+      clearTimeout(retry)
+      try {
+        const next = await api.getConfig()
+        if (active) setConfig(next)
+      } catch (reason) {
+        if (!active) return
+        if (retry === undefined) setError((reason as Error).message)
+        clearTimeout(retry)
+        retry = setTimeout(loadConfig, CONFIG_RETRY_MS)
+      }
+    }
+    void loadConfig()
+    window.addEventListener('focus', loadConfig)
+    return () => {
+      active = false
+      clearTimeout(retry)
+      window.removeEventListener('focus', loadConfig)
+    }
+  }, [])
 
   useEffect(() => {
     if (!activePath) return

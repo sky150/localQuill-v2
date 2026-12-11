@@ -7,7 +7,9 @@ from src.api.main import app
 from src.api.routers import grammar as grammar_router
 from src.guardrails import GuardrailPipeline, Settings, screening
 from src.guardrails.detectors import ClassifierLayer, PatternLayer
-from src.tasks.grammar import EmptyCorrection, GrammarResult, ReplyWithheld, parse_output
+from src.tasks.grammar import (
+    EmptyCorrection, GrammarResult, GrammarTask, IncompleteCorrection, ReplyWithheld, parse_output,
+)
 from src.tasks.utility import paragraph_cut, truncate_by_paragraph
 
 
@@ -120,3 +122,41 @@ class TestGrammarRoute:
         assert c.post("/api/grammar", json={"text": "Fine."}).status_code == 422
         stub.raises = EmptyCorrection()
         assert c.post("/api/grammar", json={"text": "Fine."}).status_code == 502
+
+    def test_cut_off_reply_is_413_with_the_warning(self, client):
+        c, stub = client
+        stub.raises = IncompleteCorrection("Warning: the context window was full.")
+        response = c.post("/api/grammar", json={"text": "Fine."})
+        assert response.status_code == 413
+        assert "context window" in response.json()["detail"]
+
+
+def _grammar_task(reply, context_tokens):
+    """GrammarTask with a fake model that returns `reply` (an AIMessage) without any search."""
+    from langchain_core.runnables import RunnableLambda
+    from src.config import get_config
+
+    task = GrammarTask(model=RunnableLambda(lambda _: reply), config=get_config("grammar"),
+                       style="formal", context_tokens=context_tokens)
+    task.retrieve_context = lambda text: ""
+    return task
+
+
+class TestCorrectCutoff:
+    def test_full_context_window_raises_instead_of_a_partial_diff(self):
+        from langchain_core.messages import AIMessage
+
+        reply = AIMessage(content="They were",
+                          usage_metadata={"input_tokens": 3000, "output_tokens": 1096, "total_tokens": 4096},
+                          response_metadata={"done_reason": "length"})
+        with pytest.raises(IncompleteCorrection):
+            _grammar_task(reply, context_tokens=4096).correct("Thay was here.")
+
+    def test_complete_reply_is_returned(self):
+        from langchain_core.messages import AIMessage
+
+        reply = AIMessage(content="They were here.\nUNKNOWN WORDS: none",
+                          usage_metadata={"input_tokens": 300, "output_tokens": 10, "total_tokens": 310},
+                          response_metadata={"done_reason": "stop"})
+        result = _grammar_task(reply, context_tokens=4096).correct("Thay was here.")
+        assert result.corrected == "They were here."

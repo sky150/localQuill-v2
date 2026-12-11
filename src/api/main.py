@@ -1,9 +1,20 @@
+import logging
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.routers import chat, documents, files, grammar, meta
+from src.config import VERBOSE
+
+# Uvicorn sets up only its own loggers, so without this the app's logger.info lines are dropped.
+# Third-party loggers (httpx logs every request) stay at WARNING; VERBOSE raises only src.*.
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
+logging.getLogger("src").setLevel(logging.INFO if VERBOSE else logging.WARNING)
 
 app = FastAPI(title="Local Quill API", version="0.1.0")
 

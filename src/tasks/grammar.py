@@ -1,10 +1,12 @@
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass, field
 
+from src.config import MAX_TEXT_LENGTH
 from src.guardrails.containment import containment_note, leaked, new_canary
+from src.llm.cutoff import reply_stats
+from langchain_core.output_parsers import StrOutputParser
 from .base import Task
 from .utility import paragraph_cut
 
@@ -20,6 +22,10 @@ class ReplyWithheld(Exception):
 
 class EmptyCorrection(Exception):
     """The model returned no text (e.g. it used up its tokens thinking)."""
+
+
+class IncompleteCorrection(Exception):
+    """The context window or the token cap cut the prompt or the reply short."""
 
 
 @dataclass
@@ -50,7 +56,7 @@ def parse_output(raw: str) -> tuple[str, list[str]]:
 
 class GrammarTask(Task):
     name = "grammar"
-    max_words = int(os.getenv("GRAMMAR_MAX_WORDS", "1000"))
+    max_words = MAX_TEXT_LENGTH
     retrieval_query = "grammar punctuation tense agreement comma splice sentence structure"
     query_focus = "grammar and punctuation"
     problem_labels = [  # guide topics the model picks from to search the style guides
@@ -107,12 +113,19 @@ RULES:
         canary = new_canary()
         prompt = self.build_prompt(body, note=note) + containment_note(canary)
         start = time.time()
-        raw = self.chain.invoke(prompt)
+        # self.model, not self.chain: the cutoff check needs the token counts the parser drops.
+        message = self.model.invoke(prompt)
         seconds = time.time() - start
+        raw = StrOutputParser().invoke(message)
         logger.info(f"[grammar] words: {len(body.split())} | cut: {cut_at < len(text)} | {seconds:.2f}s")
         if leaked(canary, raw):
             logger.warning("[grammar] canary found in output; reply withheld")
             raise ReplyWithheld()
+        cutoff = self.cutoff_policy.decide(reply_stats(message, prompt))
+        if cutoff.cut:
+            # Shown as a diff, a cut-off correction would suggest deleting the rest of the text.
+            logger.warning(f"[grammar] {' '.join(cutoff.warnings)}")
+            raise IncompleteCorrection(" ".join(cutoff.warnings))
 
         corrected, unknown = parse_output(raw)
         if not corrected:
