@@ -40,6 +40,8 @@ export default function Editor({
   const activeName =
     openFiles.find((file) => file.id === activeId)?.name ?? null
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // The change the user is on (last focused), so the < > arrows step from there.
+  const currentChange = useRef(-1)
   const [checkingState, setChecking] = useState<Checking | null>(null)
   const [reviewState, setReview] = useState<Review | null>(null)
   // A check or review of a file whose tab was closed is dropped.
@@ -80,6 +82,7 @@ export default function Editor({
         throw new Error('The checked text does not match the file. Please try again.')
       }
       const rest = target.slice(result.original.length)
+      currentChange.current = -1   // a new review starts before its first change
       setReview({
         path,
         prefix: content.slice(0, start),
@@ -208,10 +211,9 @@ export default function Editor({
       {reviewing && review && (
         <ReviewBar
           review={review}
-          onStep={(direction) => {
-            const focused = document.activeElement?.getAttribute('data-change')
-            stepFrom(focused ? Number(focused) : -1, direction, review)
-          }}
+          // Not document.activeElement: clicking the arrow focuses the arrow, which lost the
+          // position and sent ">" to the first change and "<" to the last every time.
+          onStep={(direction) => stepFrom(currentChange.current, direction, review)}
           onAcceptAll={() => finish('accepted')}
           onRejectAll={() => finish('rejected')}
           onFinish={() => finish()}
@@ -236,7 +238,13 @@ export default function Editor({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto h-full max-w-[78ch] px-8 py-6">
             {reviewing && review ? (
-              <div className="pt-4 pb-16">
+              <div
+                className="pt-4 pb-16"
+                onFocus={(event) => {
+                  const id = (event.target as HTMLElement).closest('[data-change]')
+                  if (id) currentChange.current = Number(id.getAttribute('data-change'))
+                }}
+              >
                 <ReviewText review={review} onDecide={decide} />
               </div>
             ) : (
