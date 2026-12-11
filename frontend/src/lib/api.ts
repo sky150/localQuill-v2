@@ -43,6 +43,7 @@ export type ApiConfig = {
   upload_extensions: string[]
   upload_max_mb: number
   guardrails: boolean
+  autocomplete_delay_ms: number
 }
 
 export type ChatMessage = {
@@ -136,6 +137,29 @@ export const api = {
         context_paths: payload.contextPaths,
       }),
     ),
+
+  autocomplete: async (
+    text: string,
+    style: string,
+    signal: AbortSignal,
+    onPiece: (soFar: string) => void,
+  ): Promise<string> => {
+    const response = await fetch('/api/autocomplete', {
+      ...json('POST', { text, style }),
+      signal,
+    })
+    if (!response.ok) throw new Error(await errorDetail(response))
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
+    let soFar = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      soFar += decoder.decode(value, { stream: true })
+      onPiece(soFar)
+    }
+    return soFar
+  },
 
   uploadDocument: (file: File, kind: string, onProgress: (percent: number) => void) =>
     new Promise<UploadResult>((resolve, reject) => {

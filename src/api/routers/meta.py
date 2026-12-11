@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from src.api.schemas import ConfigResponse, HealthResponse, TaskInfo
 from src.config import (
+    AUTOCOMPLETE_DELAY_MS,
     CHROMA_PATH,
     OLLAMA_URL,
     STYLE_COLLECTIONS,
@@ -58,4 +59,5 @@ def config():
         upload_extensions=sorted(SUPPORTED_EXTENSIONS),
         upload_max_mb=UPLOAD_MAX_MB,
         guardrails=os.getenv("USE_GUARDRAILS", "true").strip().lower() != "false",
+        autocomplete_delay_ms=AUTOCOMPLETE_DELAY_MS,
     )

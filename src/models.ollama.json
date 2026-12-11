@@ -2,11 +2,13 @@
   "formal": {
     "grammar": { "model": "gemma4:e4b", "temperature": 0.2 },
     "qa": { "model": "gemma4:e4b", "temperature": 0.0 },
-    "feedback": { "model": "ministral-3:8b", "temperature": 0.1 }
+    "feedback": { "model": "ministral-3:8b", "temperature": 0.1 },
+    "autocomplete": { "model": "gemma4:e2b", "temperature": 0.2 }
   },
   "fiction": {
     "grammar": { "model": "qwen3.5:9b", "temperature": 0.0 },
     "qa": { "model": "gemma3:4b", "temperature": 0.7 },
-    "feedback": { "model": "ministral-3:8b", "temperature": 0.1 }
+    "feedback": { "model": "ministral-3:8b", "temperature": 0.1 },
+    "autocomplete": { "model": "gemma4:e2b", "temperature": 0.2 }
   }
 }

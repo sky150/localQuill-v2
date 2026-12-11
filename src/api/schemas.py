@@ -15,6 +15,9 @@ class ChatRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list)
     context_paths: list[str] = Field(default_factory=list)
 
+class AutocompleteRequest(BaseModel):
+    style: str = "formal"
+    text: str
 
 class Notice(BaseModel):
     """Something the guardrails left out or flagged, shown to the user."""
@@ -76,6 +79,7 @@ class ConfigResponse(BaseModel):
     upload_extensions: list[str]
     upload_max_mb: int
     guardrails: bool
+    autocomplete_delay_ms: int
 
 
 class WorkspaceDocument(BaseModel):

@@ -4,13 +4,13 @@ A **privacy-first writing assistant** powered by local language models and retri
 
 ## Overview
 
-Local Quill provides targeted writing feedback across two categories: **essays** and **fiction**. Unlike cloud-based services, all processing happens locally on your machine using quantized 8B parameter LLMs, ensuring complete data privacy and on-device control.
+Local Quill gives you feedback on two kinds of writing: **formal** and **fiction**. It runs quantized LLMs of up to 9B parameters on your machine, so your text stays there.
 
-**Key Research Finding**: With proper RAG context and prompt engineering, local models (ministral-3:8b) outperform GPT-5-nano on grammar, style, and clarity feedback metrics, making powerful writing assistance accessible without cloud dependencies.
+**Key Research Finding**: With proper RAG context and prompt engineering, local models (ministral-3:8b) outperform GPT-5-nano on grammar, style, and clarity feedback metrics.
 
 ## Architecture
 
-Local Quill uses **Query Decomposition** and **Retrieval-Augmented Generation** to deliver focused, high-quality feedback from smaller models.
+Local Quill uses **Query Decomposition** and **Retrieval-Augmented Generation** to get focused feedback from smaller models.
 
 **Data Ingestion**:
 
@@ -121,9 +121,11 @@ ollama pull gemma3:4b
 # Feedback (both styles)
 ollama pull ministral-3:8b
 
+# Autocomplete (both styles)
+ollama pull gemma4:e2b
 ```
 
-For LM Studio, download the same models there: `google/gemma-4-e4b`, `qwen/qwen3.5-9b`, `google/gemma-3-4b` and `mistralai/ministral-3-8b`.
+For LM Studio, download the same models there: `google/gemma-4-e4b`, `qwen/qwen3.5-9b`, `google/gemma-3-4b`, `mistralai/ministral-3-8b` and `google/gemma-4-e2b`.
 
 ### 4. Generate RAG Database
 
@@ -153,7 +155,7 @@ uv run chainlit run src/chainlit/app.py
 uv run chainlit run src/chainlit/app.py
 ```
 
-Open your browser to `http://localhost:8000` and start writing!
+Open your browser to [http://localhost:8000](http://localhost:8000) and start writing!
 
 ## Run with Docker
 
@@ -171,10 +173,7 @@ docker compose up -d --build
 docker compose up -d frontend
 ```
 
-Open the App under [http://127.0.0.1:8080](http://127.0.0.1:8080) and the [http://127.0.0.1:5001](http://127.0.0.1:5001) if more experiments are run.
-
-
-
+Open the app at [http://127.0.0.1:8080](http://127.0.0.1:8080). If you run experiments, open MLflow at [http://127.0.0.1:5001](http://127.0.0.1:5001).
 
 - **Needs the LLM server on your machine.** Start Ollama or LM Studio on the host first. The backend uses `OLLAMA_URL` and `LMSTUDIO_URL` from `.env`. A `localhost` or `127.0.0.1` URL is pointed at the host (`host.docker.internal`), and a network address such as `http://192.168.0.12:11434` is used as it is. The backend log prints the URLs it uses at startup.
 - **First start is slow.** The backend downloads the guardrail model once into the `hf_cache` volume (a few minutes). Later starts are fast.
@@ -207,9 +206,6 @@ uv run -m src.vector_db.generate_chroma --reset
 # Test the RAG pipeline
  uv run python tests/unit/test_rag.py
 
-# Run content filter tests
-uv run python tests/unit/test_content_filter.py
-
 # Run all Unit Tests (Takes a while for Rag and Model Tests)
 uv run pytest -v
 ```
@@ -229,13 +225,14 @@ The Vite dev server proxies `/api` to this port . No CORS setup is needed in dev
 | `GET /api/health` | Ollama status + Chroma collection counts |
 | `GET /api/config` | Styles, model and temperature per style and task, upload limits |
 | `POST /api/chat` | `{task, style, text, history}` → feedback or answer |
+| `POST /api/autocomplete` | `{style, text}` → suggestion, streamed as plain text |
 | `POST /api/documents?kind=userdocs\|outline` | Upload and index a document |
 | `GET /api/documents` | List indexed documents |
 | `DELETE /api/documents/{doc_id}` | Remove a document (optional `?delete_file=true`) |
 
 ## Configuration
 
-All configuration is managed through the `.env` file. **Copy [.env.example](.env.example) to `.env` and customize** for your setup.
+Copy [.env.example](.env.example) to `.env` and adjust it for your setup.
 
 ### Models per writing style
 
@@ -244,28 +241,31 @@ The app picks the model and temperature from the task and the writing style (for
 - `ollama`: [src/models.ollama.json](src/models.ollama.json)
 - `lmstudio`: [src/models.lmstudio.json](src/models.lmstudio.json)
 
-The values are the top local models in `data/eval/results/<task>/<style>/ranking.csv`. To force one value for a task in both styles, set `GRAMMAR_MODEL`, `GRAMMAR_TEMPERATURE` or the `QA_` and `FEEDBACK_` equivalents in `.env`. With `LLM_PROVIDER="openai"` there is no such file, so set the models in `.env`. Restart the app after a change.
+The grammar, Q&A and feedback values are the top local models in `data/eval/results/<task>/<style>/ranking.csv`. The evaluation does not cover autocomplete. To force one value for a task in both styles, set `GRAMMAR_MODEL`, `GRAMMAR_TEMPERATURE` or the `QA_`, `FEEDBACK_` and `AUTOCOMPLETE_` equivalents in `.env`. With `LLM_PROVIDER="openai"` there is no such file, so set the models in `.env`. Restart the app after a change.
 
 ### Common Configuration Options
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `COLLECTION_NAME` | `essay` | `essay` or `fiction` |
+| `COLLECTION_NAME` | `formal` | Collection that `generate_chroma` builds: `formal` or `fiction` |
 | `CHUNK_SIZE` | `1000` | Characters per document chunk for embeddings (1000 recommended) |
 | `CHUNK_OVERLAP` | `400` | Character overlap between style-guide chunks |
 | `UPLOAD_CHUNK_OVERLAP` | `0` | Character overlap for user documents and outlines (0 retrieved best, see [docs/rag-evaluation.md](docs/rag-evaluation.md)) |
 | `EMBEDDING_PROVIDER` | `ollama` | `ollama` or `huggingface` |
 | `EMBEDDING_MODEL` | `nomic-embed-text` | Model for generating embeddings |
-| `LOCAL_MODEL` | `ministral-3:8b` | Default LLM for feedback generation |
 | `JUDGE_MODEL` | `llama3.1` | LLM for evaluation scoring (used by G-Eval) |
 | `LLM_CONTEXT` | `4096` | Context window in tokens. Ollama takes it per request; for LM Studio, set the same value when you load the model. The eval uses it for both providers (default 16384) |
-| `TEMPERATURE` | `0.1` | 0.0 (deterministic) to 1.0 (bit more creative) |
-| `TOP_K` | `3` | Number of document chunks to retrieve |
-| `USER_TEXT_SPLIT` | `10'000` | Character limit per LLM call (roughly 2'000 words) |
-| `USE_BASE_MODEL` | `false` | Use per-criterion models from `base_models.json` |
+| `MAX_TEXT_LENGTH` | `2500` | Words of your text that grammar and feedback process. The app cuts longer text at a paragraph break and says so in the reply |
+| `QA_MAX_CHARS` | `4000` | Characters Q&A reads from the attached files, shared across all of them |
+| `AUTOCOMPLETE_DELAY_MS` | `250` | Milliseconds the editor waits after the last keystroke before it asks for a suggestion |
+| `AUTOCOMPLETE_MAX_TOKENS` | `20` | Maximum tokens per suggestion |
+| `AUTOCOMPLETE_MODEL` | per style | Forces one autocomplete model for both styles (`gemma4:e2b` in `models.ollama.json`) |
+| `AUTOCOMPLETE_TEMPERATURE` | per style | Forces one autocomplete temperature for both styles (`0.2` in both model files) |
 | `USE_GUARDRAILS` | `true` | Enable prompt injection detection (see [docs/guardrails.md](docs/guardrails.md)) |
-| `OPENAI_API_KEY` | (not requiered) | Your OpenAI key (used for comparison) |
+| `OPENAI_API_KEY` | (not required) | Your OpenAI key (used for comparison) |
 | `CHROMA_PATH` | `./chroma` | Path to vector database |
+
+`LOCAL_MODEL`, `TEMPERATURE` and `TOP_K` apply to the DISPRO1 evaluation scripts in `tests/eval/`. The app ignores them.
 
 ## Evaluation & Benchmarking
 
@@ -288,32 +288,33 @@ Local Quill uses **G-Eval**, an LLM-as-judge framework, to measure feedback qual
 
 ### Run Evaluation Suite
 
+Generate a separate evaluation database first.
+
+**Mac / Linux**
 ```sh
-# Generate separate evaluation database
 COLLECTION_NAME=formal DATA_PATH=./data/styles/formal CHROMA_PATH=./tests/chroma_eval \
   uv run -m src.vector_db.generate_chroma
+```
 
-# Run retrieval evaluation (test embedding models)
+**Windows**
+```powershell
+$env:COLLECTION_NAME="formal"; $env:DATA_PATH="./data/styles/formal"; $env:CHROMA_PATH="./tests/chroma_eval"
+uv run -m src.vector_db.generate_chroma
+# Unset the path, or the app uses the evaluation database in this terminal
+Remove-Item Env:CHROMA_PATH
+```
+
+Then run the evaluations:
+
+```sh
+# Retrieval evaluation (test embedding models)
 uv run python tests/eval/run_retrieval_eval.py
 
-# Run generation evaluation (test LLM models)
+# Generation evaluation (test LLM models)
 uv run python tests/eval/run_generation_eval.py
 
-# Run batch LLM test
-uv run python tests/eval/batch_llm_test.py
-
-# Windows
-$env:COLLECTION_NAME="essay"; $env:DATA_PATH=."/data/styles/essay"; CHROMA_PATH=./tests/chroma_eval \
-  uv run -m src.vector_db.generate_chroma
-
-# Run retrieval evaluation (test embedding models)
-uv run python tests/eval/run_retrieval_eval.py
-
-# Run generation evaluation (test LLM models)
-uv run python tests/eval/run_generation_eval.py
-
-# Run batch LLM test
-uv run python tests/eval/batch_llm_test.py
+# Batch LLM test
+uv run python tests/eval/batch_llm_evaluation.py
 ```
 
 **Note**: Full evaluation takes 1-3 hours on a 32GB system. Results are saved to `./reports/`.
@@ -323,7 +324,7 @@ uv run python tests/eval/batch_llm_test.py
 Visualize and analyze evaluation results:
 
 ```sh
-uv run jupyter notebook tests/notebooks/
+uv run jupyter notebook evaluation/notebooks/
 ```
 
 Available notebooks:
@@ -342,9 +343,9 @@ Available notebooks:
 - Download required models: `ollama pull nomic-embed-text && ollama pull ministral-3:8b`
 
 ### Slow feedback generation
-- Reduce `TOP_K` in `.env` (fewer retrieved chunks = faster)
-- Use `TEMPERATURE=0.0` for deterministic, faster responses
-- Ensure `USER_TEXT_SPLIT` isn't too small (causes more LLM calls)
+- Reduce `MAX_TEXT_LENGTH` in `.env`, so grammar and feedback process fewer words
+- Reduce `QA_MAX_CHARS`, so Q&A reads less of the attached files
+- Set a smaller model, for example with `FEEDBACK_MODEL`
 
 ### "Content filter blocking legitimate input"
 - Check `.env` for `USE_GUARDRAILS=false` to disable temporarily
@@ -353,6 +354,38 @@ Available notebooks:
 ### GPU/Memory issues
 - Reduce `CHUNK_SIZE` in `.env` 
 - Use a smaller embedding model (e.g., `all-MiniLM-L6-v2` )
+
+## Autocomplete
+
+_Bonus feature, not part of the presentation or the report._
+
+The editor suggests how your sentence continues, in grey text after the caret. Press `Tab` to accept or `Esc` to dismiss. Typing or moving the caret also hides the suggestion.
+
+- **Trigger**: you pause typing for `AUTOCOMPLETE_DELAY_MS` with the caret at the end of the text.
+- **Context**: the model sees the last whole paragraphs, up to 160 words. If the last paragraph is longer, it sees the last 160 words.
+- **Prompt**: the backend sends the text as a raw completion, without a chat template.
+- **Length**: a suggestion ends at the first sentence end, line break or `AUTOCOMPLETE_MAX_TOKENS`. If the token limit cuts a word, the backend drops that word.
+- **Providers**: Ollama and LM Studio. 
+
+See [Configuration](#configuration) for the `AUTOCOMPLETE_*` variables and [tests/unit/test_autocomplete.py](tests/unit/test_autocomplete.py) for the exact rules.
+
+### Test the endpoint
+
+Use `curl.exe`, because Windows PowerShell 5.1 runs `Invoke-WebRequest` for `curl`. `-N` prints the suggestion as it streams.
+
+```powershell
+# Local backend (port 8000)
+curl.exe -N -X POST http://localhost:8000/api/autocomplete -H "Content-Type: application/json" --data-binary "@tests/data/body.json"
+
+# Docker (port 8080)
+curl.exe -N -X POST http://localhost:8080/api/autocomplete -H "Content-Type: application/json" --data-binary "@tests/data/body.json"
+```
+
+| Response | Meaning |
+|---|---|
+| Text | Autocomplete works |
+| `LLM unavailable` (503) | The backend cannot reach the model server, or the model is missing. With Docker and Ollama, enable "Expose Ollama to the network" |
+| `Not Found` (404) | The running backend is older than this feature. Restart or rebuild it |
 
 ## License
 
