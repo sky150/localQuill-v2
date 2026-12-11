@@ -107,3 +107,23 @@ export const ShieldAlert = (p: P) => (
     <line x1="12" y1="16" x2="12.01" y2="16" />
   </Base>
 )
+
+export const Check = (p: P) => (
+  <Base {...p}>
+    <polyline points="20 6 9 17 4 12" />
+  </Base>
+)
+
+export const ChevronLeft = (p: P) => (
+  <Base {...p}>
+    <polyline points="15 18 9 12 15 6" />
+  </Base>
+)
+
+export const SpellCheck = (p: P) => (
+  <Base {...p}>
+    <path d="m6 16 6-12 6 12" />
+    <path d="M8 12h8" />
+    <path d="m16 20 2 2 4-4" />
+  </Base>
+)

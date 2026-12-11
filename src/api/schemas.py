@@ -31,6 +31,23 @@ class ChatResponse(BaseModel):
     notices: list[Notice] = Field(default_factory=list)
 
 
+class GrammarRequest(BaseModel):
+    text: str
+    style: str = "formal"
+    name: str | None = None        # file name, for guardrail notices
+
+
+class GrammarResponse(BaseModel):
+    """`original` is an exact prefix of the request text; the editor diffs it against
+    `corrected` and keeps everything after it unchanged."""
+
+    original: str
+    corrected: str
+    unknown_words: list[str] = Field(default_factory=list)
+    cut: bool = False
+    seconds: float = 0.0
+
+
 class UploadResponse(BaseModel):
     doc_id: str
     filename: str

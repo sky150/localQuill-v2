@@ -1,5 +1,51 @@
+import logging
 import os
+import re
+import time
+from dataclasses import dataclass, field
+
+from src.guardrails.containment import containment_note, leaked, new_canary
 from .base import Task
+from .utility import paragraph_cut
+
+logger = logging.getLogger(__name__)
+
+_FENCE = re.compile(r"^```[\w-]*\n(.*?)\n?```$", re.DOTALL)
+_UNKNOWN = re.compile(r"\n?\s*UNKNOWN WORDS:\s*(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+class ReplyWithheld(Exception):
+    """The model repeated the canary, so its reply must not reach the user."""
+
+
+class EmptyCorrection(Exception):
+    """The model returned no text (e.g. it used up its tokens thinking)."""
+
+
+@dataclass
+class GrammarResult:
+    original: str              # exact prefix of the input that was checked
+    corrected: str
+    unknown_words: list[str] = field(default_factory=list)
+    cut: bool = False          # True: only `original` was checked, the rest was not
+    seconds: float = 0.0
+
+
+def parse_output(raw: str) -> tuple[str, list[str]]:
+    """Split the model's reply into the corrected text and its UNKNOWN WORDS list, dropping
+    wrappers small models add (code fence, triple quotes)."""
+    text = raw.strip()
+    unknown: list[str] = []
+    if match := _UNKNOWN.search(text):
+        text = text[: match.start()].rstrip()
+        listed = match.group(1).strip()
+        if listed.lower().strip(" .") not in ("", "none", "-"):
+            unknown = [w.strip(" .-*\"'") for w in re.split(r"[,\n]", listed) if w.strip(" .-*\"'")]
+    if match := _FENCE.match(text):
+        text = match.group(1).strip()
+    if text.startswith('"""') and text.endswith('"""') and len(text) >= 6:
+        text = text[3:-3].strip()
+    return text, unknown
 
 
 class GrammarTask(Task):
@@ -47,3 +93,38 @@ RULES:
 - After the text, add a line "UNKNOWN WORDS:" followed by the list, or "none"
 - No explanations, no comments
 """
+
+    def correct(self, text: str, note: str | None = None) -> GrammarResult:
+        """Correct the text for review in the editor. Unlike run(), the corrected text comes
+        back separately from the unknown words and timing, and `original` is an exact prefix
+        of `text`, so the editor can diff it and put the result back in place."""
+        cut_at = paragraph_cut(text, self.max_words) if self.max_words else len(text)
+        original = text[:cut_at]
+        body = original.strip()
+        if not body:
+            return GrammarResult(original=original, corrected=original)
+
+        canary = new_canary()
+        prompt = self.build_prompt(body, note=note) + containment_note(canary)
+        start = time.time()
+        raw = self.chain.invoke(prompt)
+        seconds = time.time() - start
+        logger.info(f"[grammar] words: {len(body.split())} | cut: {cut_at < len(text)} | {seconds:.2f}s")
+        if leaked(canary, raw):
+            logger.warning("[grammar] canary found in output; reply withheld")
+            raise ReplyWithheld()
+
+        corrected, unknown = parse_output(raw)
+        if not corrected:
+            # Shown as a diff, an empty reply would suggest deleting the whole text.
+            raise EmptyCorrection()
+        # Keep the original's surrounding whitespace, so it never shows up as a change.
+        lead = original[: len(original) - len(original.lstrip())]
+        trail = original[len(original.rstrip()):]
+        return GrammarResult(
+            original=original,
+            corrected=lead + corrected + trail,
+            unknown_words=unknown,
+            cut=cut_at < len(text),
+            seconds=round(seconds, 2),
+        )
