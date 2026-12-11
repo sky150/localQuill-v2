@@ -70,6 +70,12 @@ The Vite dev server proxies `/api` to `http://localhost:8000`, so leave the API 
 
 If the API is not running, the file tree will be empty and an error toast appears at the bottom.
 
+## Logs
+
+The API logs to the terminal that runs uvicorn (step 2), not to a file. Warnings always appear there. With `VERBOSE="true"` in `.env`, each request also logs the words sent, prompt size, response time, and prompt and reply tokens against `LLM_CONTEXT`. Restart uvicorn after you change `.env`.
+
+If the context window or the output token cap cut a reply short, the reply ends with a warning and the same warning appears in the log.
+
 ## Troubleshooting
 
 - **Port 5173 already in use** — run `npm run dev -- --port 5174`; the proxy keeps working.

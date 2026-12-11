@@ -20,7 +20,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY containers/backend/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+# Strip CRLF: a Windows checkout or editor turns the shebang into "#!/bin/sh\r", and the
+# container then fails with "exec /entrypoint.sh: no such file or directory".
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
 # Runtime state lives in volumes (see docker-compose.yml), not in the image.
 RUN useradd --create-home --uid 1000 app \

@@ -1,6 +1,7 @@
 from .base import Task
+from src.config import QA_MAX_CHARS
 from src.rag.retriever import retrieve_from
-from .utility import clip, format_attachments
+from .utility import clip, clip_attachments, format_attachments
 
 
 class QATask(Task):
@@ -38,13 +39,21 @@ RULES:
 - Do not invent facts about the documents
 """
 
+    def limit_context(self, context):
+        """The attached files, clipped to QA_MAX_CHARS together."""
+        clipped, was_cut = clip_attachments(context or [], QA_MAX_CHARS)
+        if not was_cut:
+            return context, []
+        return clipped, [f"Note: the attached files were cut at about {QA_MAX_CHARS} characters "
+                         f"(QA_MAX_CHARS). Later text was not read."]
+
     def build_prompt(self, text, history=None, context=None, **opts) -> str:
         """Override with multiple RAG collections for Question answering."""
         
         outline = clip(retrieve_from(self, "outline", text, top_k=self.collections["outline"]), 800)
         # Results are bad when files are short and fewer than three. Since duplication will happen.
         userdocs = clip(retrieve_from(self, "userdocs", text, top_k=self.collections["userdocs"]), 3000)
-        current_documents = clip(format_attachments(context), 4000) if context else ""
+        current_documents = format_attachments(context)  # clipped in limit_context
         
         return self.template.format(
             style_context=self.style_context.get(self.style, ""),

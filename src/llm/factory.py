@@ -69,6 +69,12 @@ BUILDERS = {
 }
 
 
+def context_window(provider: str | None = None) -> int | None:
+    """The context size the server runs the app's models with, or None if unknown (OpenAI).
+    Ollama takes LLM_CONTEXT per request; LM Studio must be loaded with the same value."""
+    return None if (provider or PROVIDER) == "openai" else LLM_CONTEXT
+
+
 def get_model(task_name: str, style: str = "formal", cfg=None, provider: str | None = None) -> BaseChatModel:
     """Return the model for a task. cfg and provider are overrides for the eval script."""
     cfg = cfg or get_config(task_name, style)

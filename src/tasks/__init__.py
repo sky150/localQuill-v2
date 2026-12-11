@@ -1,5 +1,5 @@
 from src.config import TaskConfig, get_config
-from src.llm.factory import get_model
+from src.llm.factory import context_window, get_model
 from .grammar import GrammarTask
 from .feedback import FeedbackTask
 from .qa import QATask
@@ -22,5 +22,7 @@ def get_task(name: str, style: str = "fiction"):
     key = (name, style)
     if key not in _cache:
         cfg = get_config(name, style)
-        _cache[key] = TASK_CLASSES[name](model=get_model(name, style), config=cfg, style=style)
+        _cache[key] = TASK_CLASSES[name](
+            model=get_model(name, style), config=cfg, style=style, context_tokens=context_window()
+        )
     return _cache[key]

@@ -97,6 +97,9 @@ ollama pull phi4-mini:3.8b
 ollama pull gemma3:4b
 ollama pull qwen3.5:4b
 
+# Feedback
+ollama pull ministral-3:8b
+
 # Unit Test Model
 ollama pull qwen2.5:0.5b
 ```
@@ -104,14 +107,23 @@ ollama pull qwen2.5:0.5b
 Our recommendations:
 ```
 # Embedding Models
-ollama pull ?
+ollama pull nomic-embed-text
 
-# Main models
-ollama pull ?
+# Formal: grammar and Q&A
+ollama pull gemma4:e4b
 
-# Q&A (up to 4b)
-ollama pull ?
+# Fiction: grammar
+ollama pull qwen3.5:9b
+
+# Fiction: Q&A
+ollama pull gemma3:4b
+
+# Feedback (both styles)
+ollama pull ministral-3:8b
+
 ```
+
+For LM Studio, download the same models there: `google/gemma-4-e4b`, `qwen/qwen3.5-9b`, `google/gemma-3-4b` and `mistralai/ministral-3-8b`.
 
 ### 4. Generate RAG Database
 
@@ -155,12 +167,16 @@ cp .env.example .env
 # 2. Start everything in the background
 docker compose up -d --build
 
-# 3. Open the app
-#    UI:     http://127.0.0.1:8080
-#    MLflow: http://127.0.0.1:5001
+# 3. Only start the frontend for writing
+docker compose up -d frontend
 ```
 
-- **Needs the LLM server on your machine.** Start Ollama or LM Studio on the host first. Containers reach it at `host.docker.internal`, so the URLs in `.env` do not need changing.
+Open the App under [http://127.0.0.1:8080](http://127.0.0.1:8080) and the [http://127.0.0.1:5001](http://127.0.0.1:5001) if more experiments are run.
+
+
+
+
+- **Needs the LLM server on your machine.** Start Ollama or LM Studio on the host first. The backend uses `OLLAMA_URL` and `LMSTUDIO_URL` from `.env`. A `localhost` or `127.0.0.1` URL is pointed at the host (`host.docker.internal`), and a network address such as `http://192.168.0.12:11434` is used as it is. The backend log prints the URLs it uses at startup.
 - **First start is slow.** The backend downloads the guardrail model once into the `hf_cache` volume (a few minutes). Later starts are fast.
 - **Your data persists.** Documents and the vector database are the `data/` and `chroma/` folders on your machine. The styles databases still need generating once (see step 4 above), or run it in the container: `docker compose exec -e COLLECTION_NAME=formal -e DATA_PATH=/app/data/styles/formal backend python -m src.vector_db.generate_chroma` (repeat with `fiction`).
 - **Useful commands:** `docker compose logs -f backend` (follow the API log), `docker compose ps` (status), `docker compose down` (stop; data is kept).
@@ -203,7 +219,7 @@ uv run pytest -v
 The Vite frontend talks to a FastAPI server:
 
 ```sh
-PYTHONPATH=. uv run uvicorn src.api.main:app --reload --port 8000
+uv run uvicorn src.api.main:app --reload --port 8000
 ```
 
 The Vite dev server proxies `/api` to this port . No CORS setup is needed in development.
@@ -211,7 +227,7 @@ The Vite dev server proxies `/api` to this port . No CORS setup is needed in dev
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/health` | Ollama status + Chroma collection counts |
-| `GET /api/config` | Styles, tasks, upload limits |
+| `GET /api/config` | Styles, model and temperature per style and task, upload limits |
 | `POST /api/chat` | `{task, style, text, history}` → feedback or answer |
 | `POST /api/documents?kind=userdocs\|outline` | Upload and index a document |
 | `GET /api/documents` | List indexed documents |
@@ -220,6 +236,15 @@ The Vite dev server proxies `/api` to this port . No CORS setup is needed in dev
 ## Configuration
 
 All configuration is managed through the `.env` file. **Copy [.env.example](.env.example) to `.env` and customize** for your setup.
+
+### Models per writing style
+
+The app picks the model and temperature from the task and the writing style (formal or fiction). `LLM_PROVIDER` selects the file:
+
+- `ollama`: [src/models.ollama.json](src/models.ollama.json)
+- `lmstudio`: [src/models.lmstudio.json](src/models.lmstudio.json)
+
+The values are the top local models in `data/eval/results/<task>/<style>/ranking.csv`. To force one value for a task in both styles, set `GRAMMAR_MODEL`, `GRAMMAR_TEMPERATURE` or the `QA_` and `FEEDBACK_` equivalents in `.env`. With `LLM_PROVIDER="openai"` there is no such file, so set the models in `.env`. Restart the app after a change.
 
 ### Common Configuration Options
 
