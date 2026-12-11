@@ -123,7 +123,8 @@ export default function Editor({
     if (!review) return
     const decisions = { ...review.decisions }
     const ids = changeIds(review.segments)
-    if (all) ids.forEach((id) => (decisions[id] = all))
+    // "Accept/Reject rest" fills only the open changes; the user's own decisions stay.
+    if (all) ids.forEach((id) => (decisions[id] ??= all))
     const text = review.prefix + compose(review.segments, decisions) + review.suffix
     const accepted = ids.filter((id) => decisions[id] === 'accepted').length
     if (accepted > 0) onChange(text)

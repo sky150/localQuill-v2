@@ -14,6 +14,8 @@ export function ReviewBar({ review, onStep, onAcceptAll, onRejectAll, onFinish }
   const ids = review.segments.flatMap((s) => (s.kind === 'change' ? [s.id] : []))
   const open = ids.filter((id) => !review.decisions[id]).length
   const accepted = ids.filter((id) => review.decisions[id] === 'accepted').length
+  // After the first decision the bulk buttons act on the rest only, and say so.
+  const scope = open < ids.length ? 'rest' : 'all'
 
   const notes = [
     review.cut &&
@@ -43,7 +45,7 @@ export function ReviewBar({ review, onStep, onAcceptAll, onRejectAll, onFinish }
         <span className="text-[12px] text-muted">{review.seconds.toFixed(1)} s</span>
 
         <div className="ml-auto flex items-center gap-1">
-          {ids.length > 0 && (
+          {open > 0 ? (
             <>
               <button
                 className={`${button} text-muted hover:bg-base-800 hover:text-text`}
@@ -66,30 +68,36 @@ export function ReviewBar({ review, onStep, onAcceptAll, onRejectAll, onFinish }
               <button
                 className={`${button} text-muted hover:bg-base-800 hover:text-text`}
                 onClick={onRejectAll}
-                title="Keep the original text everywhere"
+                title={
+                  scope === 'all'
+                    ? 'Keep the original text everywhere'
+                    : 'Keep the original text for the open changes; your decisions stay'
+                }
               >
-                <X size={13} /> Reject all
+                <X size={13} /> Reject {scope}
               </button>
               <button
                 className={`${button} text-muted hover:bg-base-800 hover:text-text`}
                 onClick={onAcceptAll}
-                title="Apply every change"
+                title={
+                  scope === 'all'
+                    ? 'Apply every change'
+                    : 'Apply the open changes; your decisions stay'
+                }
               >
-                <Check size={13} /> Accept all
+                <Check size={13} /> Accept {scope}
               </button>
             </>
+          ) : (
+            // Every change decided (or none found): one button applies the decisions and closes.
+            <button
+              className={`${button} bg-accent font-semibold text-base-950 hover:bg-accent-bright`}
+              onClick={onFinish}
+              title={ids.length === 0 ? 'Close the grammar check' : 'Apply your decisions'}
+            >
+              {ids.length === 0 ? 'Close' : 'Done'}
+            </button>
           )}
-          <button
-            className={`${button} bg-accent font-semibold text-base-950 hover:bg-accent-bright`}
-            onClick={onFinish}
-            title={
-              open > 0
-                ? 'Apply your decisions; open changes keep the original text'
-                : 'Apply your decisions'
-            }
-          >
-            {ids.length === 0 ? 'Close' : 'Done'}
-          </button>
         </div>
       </div>
       {notes.map((note) => (
