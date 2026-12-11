@@ -4,13 +4,13 @@ import remarkGfm from 'remark-gfm'
 import { api, type ApiConfig, type ChatMessage, type Notice } from '../lib/api'
 import { ArrowUp, AtSign, FileText, ShieldAlert, X } from './icons'
 
-export type ChatTask = 'qa' | 'grammar' | 'feedback'
+// Grammar runs from the editor ("Check grammar"), where changes are accepted or rejected.
+export type ChatTask = 'qa' | 'feedback'
 
 type DisplayMessage = ChatMessage & { attachments?: string[]; notices?: Notice[] }
 
 const MODES: { label: string; task: ChatTask }[] = [
   { label: 'Q&A', task: 'qa' },
-  { label: 'Grammar', task: 'grammar' },
   { label: 'Feedback', task: 'feedback' },
 ]
 
@@ -44,6 +44,8 @@ type ChatProps = {
   attached: string[]
   onAttach: (path: string) => void
   onDetach: (path: string) => void
+  // Messages from elsewhere in the app (e.g. a grammar check summary), shown as Quill's.
+  inbox?: { id: number; content: string } | null
 }
 
 export default function Chat({
@@ -54,6 +56,7 @@ export default function Chat({
   attached,
   onAttach,
   onDetach,
+  inbox,
 }: ChatProps) {
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [input, setInput] = useState('')
@@ -71,6 +74,12 @@ export default function Chat({
   const chooseStyle = (next: string) => {
     setStyle(next)
     saveStyle(next)
+  }
+
+  const [seenInbox, setSeenInbox] = useState(0)
+  if (inbox && inbox.id !== seenInbox) {
+    setSeenInbox(inbox.id)
+    setMessages((current) => [...current, { role: 'assistant', content: inbox.content }])
   }
 
   useEffect(() => {

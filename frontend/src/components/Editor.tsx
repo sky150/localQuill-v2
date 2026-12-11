@@ -1,4 +1,15 @@
-import { X } from './icons'
+import { useRef, useState } from 'react'
+import { api } from '../lib/api'
+import {
+  buildSegments,
+  changeIds,
+  compose,
+  focusChange,
+  type Decision,
+  type Review,
+} from '../lib/grammarDiff'
+import { ReviewBar, ReviewText } from './GrammarReview'
+import { SpellCheck, X } from './icons'
 
 export type OpenFile = { id: string; name: string }
 
@@ -10,7 +21,11 @@ type EditorProps = {
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onChange: (value: string) => void
+  onGrammarDone?: (summary: string) => void
 }
+
+// While a check runs the textarea is read-only, so the file cannot drift from what was sent.
+type Checking = { path: string; controller: AbortController }
 
 export default function Editor({
   openFiles,
@@ -20,9 +35,111 @@ export default function Editor({
   onSelect,
   onClose,
   onChange,
+  onGrammarDone,
 }: EditorProps) {
   const activeName =
     openFiles.find((file) => file.id === activeId)?.name ?? null
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // The change the user is on (last focused), so the < > arrows step from there.
+  const currentChange = useRef(-1)
+  const [checkingState, setChecking] = useState<Checking | null>(null)
+  const [reviewState, setReview] = useState<Review | null>(null)
+  // A check or review of a file whose tab was closed is dropped.
+  const isOpen = (path: string) => openFiles.some((file) => file.id === path)
+  const checking = checkingState && isOpen(checkingState.path) ? checkingState : null
+  const review = reviewState && isOpen(reviewState.path) ? reviewState : null
+  const [grammarError, setGrammarError] = useState<string | null>(null)
+
+  const reviewing = review !== null && review.path === activeId
+  const busyHere = checking !== null && checking.path === activeId
+  // One check or review at a time; other files stay editable meanwhile.
+  const blockedElsewhere =
+    (checking !== null && checking.path !== activeId) ||
+    (review !== null && review.path !== activeId)
+
+  const checkGrammar = async () => {
+    if (!activeId || checking || review) return
+    const el = textareaRef.current
+    const hasSelection = !!el && el.selectionStart !== el.selectionEnd
+    const start = hasSelection ? el.selectionStart : 0
+    const end = hasSelection ? el.selectionEnd : content.length
+    const target = content.slice(start, end)
+    if (!target.trim()) {
+      setGrammarError('There is no text to check.')
+      return
+    }
+
+    const path = activeId
+    const controller = new AbortController()
+    setGrammarError(null)
+    setChecking({ path, controller })
+    try {
+      const result = await api.grammar(
+        { text: target, style: 'formal', name: activeName ?? undefined },
+        controller.signal,
+      )
+      if (!target.startsWith(result.original)) {
+        throw new Error('The checked text does not match the file. Please try again.')
+      }
+      const rest = target.slice(result.original.length)
+      currentChange.current = -1   // a new review starts before its first change
+      setReview({
+        path,
+        prefix: content.slice(0, start),
+        segments: buildSegments(result.original, result.corrected),
+        suffix: rest + content.slice(end),
+        decisions: {},
+        unknownWords: result.unknown_words,
+        cut: result.cut,
+        partial: hasSelection,
+        seconds: result.seconds,
+      })
+    } catch (reason) {
+      if ((reason as Error).name !== 'AbortError') {
+        setGrammarError((reason as Error).message)
+      }
+    } finally {
+      setChecking(null)
+    }
+  }
+
+  // Move focus on to the next open change, like stepping through suggestions in Word.
+  const stepFrom = (from: number, direction: 1 | -1, current: Review) => {
+    const ids = changeIds(current.segments)
+    const open = ids.filter((id) => !current.decisions[id])
+    if (open.length === 0) return
+    const next =
+      direction === 1
+        ? (open.find((id) => id > from) ?? open[0])
+        : ([...open].reverse().find((id) => id < from) ?? open[open.length - 1])
+    requestAnimationFrame(() => focusChange(next))
+  }
+
+  const decide = (id: number, decision: Decision | undefined) => {
+    if (!review) return
+    const next = { ...review, decisions: { ...review.decisions, [id]: decision } }
+    setReview(next)
+    if (decision) stepFrom(id, 1, next)
+  }
+
+  const finish = (all?: Decision) => {
+    if (!review) return
+    const decisions = { ...review.decisions }
+    const ids = changeIds(review.segments)
+    // "Accept/Reject rest" fills only the open changes; the user's own decisions stay.
+    if (all) ids.forEach((id) => (decisions[id] ??= all))
+    const text = review.prefix + compose(review.segments, decisions) + review.suffix
+    const accepted = ids.filter((id) => decisions[id] === 'accepted').length
+    if (accepted > 0) onChange(text)
+    onGrammarDone?.(
+      ids.length === 0
+        ? `Grammar check of **${activeName}**: no issues found.`
+        : `Grammar check of **${activeName}**: ${accepted} of ${ids.length} ${
+            ids.length === 1 ? 'change' : 'changes'
+          } accepted.`,
+    )
+    setReview(null)
+  }
 
   return (
     <section className="rise rise-2 flex h-full min-w-0 flex-1 flex-col border-x border-line bg-base-950">
@@ -55,7 +172,61 @@ export default function Editor({
               </div>
             )
           })}
+          {activeId !== null && (
+            <div className="ml-auto flex shrink-0 items-center gap-2 self-center pl-2">
+              {busyHere ? (
+                <>
+                  <span className="animate-pulse text-[12.5px] text-muted">
+                    Checking grammar…
+                  </span>
+                  <button
+                    onClick={() => checking?.controller.abort()}
+                    className="rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-base-800 hover:text-text"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                !reviewing && (
+                  <button
+                    onClick={() => void checkGrammar()}
+                    disabled={blockedElsewhere}
+                    title={
+                      blockedElsewhere
+                        ? 'Finish the grammar check of the other file first'
+                        : 'Check the grammar of the selection, or of the whole file'
+                    }
+                    className="flex items-center gap-1.5 rounded-md border border-line bg-base-850 px-2.5 py-1 text-[12.5px] text-text transition-colors hover:border-accent/50 disabled:opacity-40"
+                  >
+                    <SpellCheck size={14} className="text-accent" />
+                    Check grammar
+                  </button>
+                )
+              )}
+            </div>
+          )}
         </div>
+      )}
+
+      {reviewing && review && (
+        <ReviewBar
+          review={review}
+          // Not document.activeElement: clicking the arrow focuses the arrow, which lost the
+          // position and sent ">" to the first change and "<" to the last every time.
+          onStep={(direction) => stepFrom(currentChange.current, direction, review)}
+          onAcceptAll={() => finish('accepted')}
+          onRejectAll={() => finish('rejected')}
+          onFinish={() => finish()}
+        />
+      )}
+      {grammarError && (
+        <button
+          onClick={() => setGrammarError(null)}
+          className="shrink-0 border-b border-mark/30 bg-mark/5 px-4 py-2 text-left text-[12.5px] text-mark"
+          title="Dismiss"
+        >
+          {grammarError}
+        </button>
       )}
 
       {/* writing surface */}
@@ -66,13 +237,29 @@ export default function Editor({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto h-full max-w-[78ch] px-8 py-6">
+            {reviewing && review ? (
+              <div
+                className="pt-4 pb-16"
+                onFocus={(event) => {
+                  const id = (event.target as HTMLElement).closest('[data-change]')
+                  if (id) currentChange.current = Number(id.getAttribute('data-change'))
+                }}
+              >
+                <ReviewText review={review} onDecide={decide} />
+              </div>
+            ) : (
             <textarea
+              ref={textareaRef}
+              readOnly={busyHere}
               value={content}
               onChange={(event) => onChange(event.target.value)}
               placeholder="Start writing…"
               aria-label="File contents"
-              className="h-full w-full resize-none bg-transparent text-[15.5px] leading-[1.75] text-text outline-none placeholder:text-muted/60"
+              className={`h-full w-full resize-none bg-transparent text-[15.5px] leading-[1.75] text-text outline-none placeholder:text-muted/60 ${
+                busyHere ? 'opacity-60' : ''
+              }`}
             />
+            )}
           </div>
         </div>
       )}

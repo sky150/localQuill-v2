@@ -49,6 +49,7 @@ export default function App() {
   const [chatTask, setChatTask] = useState<ChatTask>('qa')
   const [attached, setAttached] = useState<string[]>([])
   const [documentsOpen, setDocumentsOpen] = useState(false)
+  const [chatInbox, setChatInbox] = useState<{ id: number; content: string } | null>(null)
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     readWidth('lq.sidebar-width', SIDEBAR_DEFAULT),
   )
@@ -413,6 +414,9 @@ export default function App() {
         onSelect={openFile}
         onClose={closeTab}
         onChange={handleChange}
+        onGrammarDone={(content) =>
+          setChatInbox((current) => ({ id: (current?.id ?? 0) + 1, content }))
+        }
       />
       <ResizeHandle
         onMouseDown={startResize('chat')}
@@ -433,6 +437,7 @@ export default function App() {
           onDetach={(path) =>
             setAttached((current) => current.filter((entry) => entry !== path))
           }
+          inbox={chatInbox}
         />
       </div>
       <DocumentsModal

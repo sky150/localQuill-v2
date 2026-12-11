@@ -45,6 +45,14 @@ export type ApiConfig = {
   guardrails: boolean
 }
 
+export type GrammarResult = {
+  original: string // exact prefix of the text sent; the rest was not checked
+  corrected: string
+  unknown_words: string[]
+  cut: boolean
+  seconds: number
+}
+
 export type ChatMessage = {
   role: 'user' | 'assistant'
   content: string
@@ -136,6 +144,11 @@ export const api = {
         context_paths: payload.contextPaths,
       }),
     ),
+
+  grammar: (
+    payload: { text: string; style: string; name?: string },
+    signal?: AbortSignal,
+  ) => request<GrammarResult>('/grammar', { ...json('POST', payload), signal }),
 
   uploadDocument: (file: File, kind: string, onProgress: (percent: number) => void) =>
     new Promise<UploadResult>((resolve, reject) => {
