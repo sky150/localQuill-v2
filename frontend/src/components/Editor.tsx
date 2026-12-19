@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { api } from '../lib/api'
-import { useRef, useState } from 'react'
-import { api } from '../lib/api'
 import {
   buildSegments,
   changeIds,
@@ -89,7 +87,7 @@ export default function Editor({
     setChecking({ path, controller })
     try {
       const result = await api.grammar(
-        { text: target, style: 'formal', name: activeName ?? undefined },
+        { text: target, style, name: activeName ?? undefined },
         controller.signal,
       )
       if (!target.startsWith(result.original)) {
@@ -155,15 +153,15 @@ export default function Editor({
     setReview(null)
   }
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const requestRef = useRef<AbortController | null>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
-  const ghost = suggestion?.base === content ? suggestion.text : ''
+  const ghost = suggestion?.base === content && !busyHere ? suggestion.text : ''
 
   useEffect(() => {
     const textarea = textareaRef.current
-    if (!textarea || !content.trim()) return
+    // A running grammar check rebuilds the file from what it sent, so a Tab-accept would be lost.
+    if (!textarea || !content.trim() || busyHere) return
     const timer = setTimeout(() => {
       const atEnd =
         textarea.selectionStart === content.length && textarea.selectionEnd === content.length
@@ -184,7 +182,7 @@ export default function Editor({
       requestRef.current?.abort()
       requestRef.current = null
     }
-  }, [content, style, activeId, autocompleteDelayMs])
+  }, [content, style, activeId, autocompleteDelayMs, busyHere])
 
   const dismiss = () => {
     requestRef.current?.abort()
@@ -193,7 +191,7 @@ export default function Editor({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!ghost) return
+    if (!ghost || busyHere) return
     if (event.key === 'Tab') {
       event.preventDefault()
       setSuggestion(null)
@@ -322,17 +320,30 @@ export default function Editor({
                 <ReviewText review={review} onDecide={decide} />
               </div>
             ) : (
-            <textarea
-              ref={textareaRef}
-              readOnly={busyHere}
-              value={content}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder="Start writing…"
-              aria-label="File contents"
-              className={`h-full w-full resize-none bg-transparent text-[15.5px] leading-[1.75] text-text outline-none placeholder:text-muted/60 ${
-                busyHere ? 'opacity-60' : ''
-              }`}
-            />
+              <div className="relative h-full">
+                <div
+                  ref={ghostRef}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 overflow-hidden ${TEXT_LAYOUT}`}
+                >
+                  <span className="invisible">{content}</span>
+                  <span className="text-muted">{ghost}</span>
+                </div>
+                <textarea
+                  ref={textareaRef}
+                  readOnly={busyHere}
+                  value={content}
+                  onChange={(event) => onChange(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  onSelect={handleSelect}
+                  onScroll={syncScroll}
+                  placeholder="Start writing…"
+                  aria-label="File contents"
+                  className={`relative h-full w-full resize-none bg-transparent text-text outline-none placeholder:text-muted/60 ${TEXT_LAYOUT} ${
+                    busyHere ? 'opacity-60' : ''
+                  }`}
+                />
+              </div>
             )}
           </div>
         </div>

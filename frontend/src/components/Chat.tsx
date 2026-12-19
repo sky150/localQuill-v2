@@ -53,20 +53,12 @@ export default function Chat({
   const styles = config?.styles?.length ? config.styles : DEFAULT_STYLES
   const model = config?.tasks[activeStyle]?.[task]?.model ?? 'model'
 
-<<<<<<< HEAD
-=======
-  const chooseStyle = (next: string) => {
-    setStyle(next)
-    saveStyle(next)
-  }
-
   const [seenInbox, setSeenInbox] = useState(0)
   if (inbox && inbox.id !== seenInbox) {
     setSeenInbox(inbox.id)
     setMessages((current) => [...current, { role: 'assistant', content: inbox.content }])
   }
 
->>>>>>> main
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
   }, [messages, busy])
