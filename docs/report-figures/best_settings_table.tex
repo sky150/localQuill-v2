@@ -1,0 +1,26 @@
+% Source: data/eval/results/<prompt>/<style>[-norag]/ranking.csv, row with rank 1
+% Preamble: \usepackage{booktabs}
+\begin{table}[htbp]
+\centering
+\small
+\caption[Best model and setting per task]{Winning model per task and style by composite score, with its temperature ($T$).
+  gpt-5-nano is the cloud baseline and takes a reasoning effort instead of a temperature.
+  Where it wins, the best local models are gemma4:e4b at $T = 0.2$ (formal, No RAG), gemma3:4b at $T = 0.7$ (fiction, RAG) and gemma4:e2b at $T = 1.0$ (fiction, No RAG).
+  Feedback was tested with one model and one temperature.}
+\label{tab:best-settings}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+ & & \multicolumn{2}{c}{RAG} & \multicolumn{2}{c@{}}{No RAG} \\
+\cmidrule(lr){3-4} \cmidrule(l){5-6}
+Task & Style & Model & $T$ & Model & $T$ \\
+\midrule
+Grammar & Formal & gemma4:e4b & 0.2 & gemma4:e4b & 0.1 \\
+ & Fiction & qwen3.5:9b & 0.0 & qwen3.5:9b & 0.2 \\
+\midrule
+Q\&A & Formal & gemma4:e4b & 0.0 & gpt-5-nano & effort low \\
+ & Fiction & gpt-5-nano & effort medium & gpt-5-nano & effort medium \\
+\midrule
+Feedback & Formal & ministral-3:8b & 0.1 & ministral-3:8b & 0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}

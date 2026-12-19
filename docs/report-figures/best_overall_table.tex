@@ -1,0 +1,28 @@
+% Source: summary_long.csv of both contexts, ranked together with composite() from
+%         src/evaluation/ranking_rag_norag.py (ranking.csv scales each context on its own)
+% Preamble: \usepackage{booktabs}
+\begin{table}[htbp]
+\centering
+\small
+\caption[Best overall model per task]{Best overall model per task and style, with its temperature ($T$) and whether it ran with RAG.
+  For this table, the composite score is scaled over the RAG and No RAG settings together, so both contexts compete in one ranking.
+  gpt-5-nano is the cloud baseline and takes a reasoning effort instead of a temperature.
+  The best local model is listed only where gpt-5-nano wins.
+  Feedback was tested with one model and one temperature, and its score does not include generation time.}
+\label{tab:best-overall}
+\begin{tabular}{@{}llllllll@{}}
+\toprule
+ & & \multicolumn{3}{c}{Overall winner} & \multicolumn{3}{c@{}}{Best local model} \\
+\cmidrule(lr){3-5} \cmidrule(l){6-8}
+Task & Style & Model & $T$ & RAG & Model & $T$ & RAG \\
+\midrule
+Grammar & Formal & gemma4:e4b & 0.1 & No & & & \\
+ & Fiction & qwen3.5:9b & 0.2 & No & & & \\
+\midrule
+Q\&A & Formal & gpt-5-nano & effort low & No & gemma4:e4b & 0.2 & No \\
+ & Fiction & gpt-5-nano & effort medium & Yes & gemma3:4b & 0.7 & Yes \\
+\midrule
+Feedback & Formal & ministral-3:8b & 0.1 & Yes & & & \\
+\bottomrule
+\end{tabular}
+\end{table}

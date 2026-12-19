@@ -19,6 +19,26 @@ def truncate_by_paragraph(text: str, max_words: int) -> tuple[str, bool]:
         count += n
     return "\n\n".join(kept), False
 
+def paragraph_cut(text: str, max_words: int) -> int:
+    """Index in `text` where whole paragraphs reach max_words (len(text) if all fit).
+
+    Same rule as truncate_by_paragraph, but text[:index] is an exact prefix of the input,
+    so a correction of that part can be put back in its place (grammar review in the editor).
+    A first paragraph longer than max_words is cut after its max_words-th word.
+    """
+    count, start = 0, 0   # start: end of the last kept paragraph
+    breaks = [m.start() for m in re.finditer(r"\n[ \t]*\n", text)] + [len(text)]
+    for end in breaks:
+        words = list(re.finditer(r"\S+", text[start:end]))
+        if count + len(words) > max_words:
+            if count == 0:
+                return start + words[max_words - 1].end()
+            return start
+        count += len(words)
+        start = end
+    return len(text)
+
+
 def clip(text: str, max_chars: int) -> str:
     """Cut at a word boundary. Chunks arrive best-first, so the weakest chunk is cut first."""
     if len(text) <= max_chars:

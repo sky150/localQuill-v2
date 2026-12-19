@@ -4,7 +4,11 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+<<<<<<< HEAD
 from src.api.routers import chat, documents, files, meta, autocomplete
+=======
+from src.api.routers import chat, documents, files, grammar, meta
+>>>>>>> main
 from src.config import VERBOSE
 
 # Uvicorn sets up only its own loggers, so without this the app's logger.info lines are dropped.
@@ -20,6 +24,7 @@ app = FastAPI(title="Local Quill API", version="0.1.0")
 
 app.include_router(meta.router)
 app.include_router(chat.router)
+app.include_router(grammar.router)
 app.include_router(documents.router)
 app.include_router(files.router)
 app.include_router(autocomplete.router)

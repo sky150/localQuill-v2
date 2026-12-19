@@ -1,0 +1,84 @@
+% Source: data/eval/results/<prompt>/<style>[-norag]/ranking.csv
+% Preamble: \usepackage{booktabs,multirow,adjustbox}
+\begin{table}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption[Top models with and without RAG]{Top three models with and without RAG, each at its best setting, ranked within its block by the composite score.
+  Setting is the temperature, or the reasoning effort for gpt-5-nano.
+  Bold marks the best core value, and the shortest time, per style over both contexts.
+  Gates: Cos$_\mathrm{doc} \geq 0.95$ (grammar) and capped rate $\leq 10\,\%$ (grammar, Q\&A); feedback has no gate and one model.
+  Overcorr.\ counts unconfirmed edits per 100 tokens. Corr., Pres., Correct.\ and Ground.\ are judge scores from 1 to 5, Clarity and Style from 0 to 1.
+  gpt-5-nano reports no generation speed (--).
+  Time is the mean wall-clock time per feedback generation and does not enter the score.
+  \textit{Score} is the weighted composite of the core metrics, each scaled from 0 to 1 over the settings that pass the gates within one style and context.
+  It ranks models inside a block only and must not be compared between RAG and No RAG, between styles or between tasks; use the metric columns for that.
+  With a single feedback model, the score is 1 by construction.}
+\label{tab:rag-vs-norag}
+\begin{adjustbox}{max width=0.97\linewidth}
+\setlength{\tabcolsep}{2.5pt}%
+\begin{tabular}{@{}llrllrrrrrrr@{\hspace{10pt}}rr@{\hspace{10pt}}r@{}}
+\toprule
+\multicolumn{5}{@{}l}{\textbf{(a) Grammar correction}} & \multicolumn{7}{c}{Core metrics} & \multicolumn{2}{c}{Gate} & \\
+\cmidrule(lr){6-12} \cmidrule(lr){13-14}
+Style & Context & \# & Model & Setting & F$_{0.5}$\,$\uparrow$ & Prec.\,$\uparrow$ & TP$_\mathrm{cons}$\,$\uparrow$ & Overcorr.\,$\downarrow$ & Corr.\,$\uparrow$ & Pres.\,$\uparrow$ & Tok/s\,$\uparrow$ & Cos$_\mathrm{doc}$\,$\uparrow$ & Capped\,\%\,$\downarrow$ & \textit{Score}\,$\uparrow$ \\
+\midrule
+\multirow{6}{*}{Formal} & \multirow{3}{*}{RAG} & 1 & gemma4:e4b & 0.2 & 0.692 & 0.686 & 0.902 & 4.56 & \textbf{4.97} & 4.45 & 76.7 & 0.959 & 0.0 & \textit{0.926} \\
+ &  & 2 & gpt-5-nano & low & 0.718 & \textbf{0.734} & 0.831 & \textbf{2.96} & 4.62 & 4.24 & -- & 0.967 & 0.0 & \textit{0.691} \\
+ &  & 3 & qwen3.5:9b & 0.1 & 0.615 & 0.608 & 0.862 & 7.59 & 4.90 & 4.36 & 51.7 & 0.954 & 3.3 & \textit{0.622} \\
+\cmidrule(l){2-15}
+ & \multirow{3}{*}{No RAG} & 1 & gemma4:e4b & 0.1 & 0.719 & 0.719 & 0.921 & 3.83 & \textbf{4.97} & \textbf{4.47} & \textbf{77.9} & 0.966 & 0.0 & \textit{0.788} \\
+ &  & 2 & qwen3.5:9b & 0.0 & \textbf{0.721} & 0.723 & \textbf{0.929} & 3.88 & 4.94 & 4.45 & 51.2 & 0.957 & 0.0 & \textit{0.749} \\
+ &  & 3 & gpt-5-nano & low & 0.688 & 0.713 & 0.799 & 3.23 & 4.61 & 4.19 & -- & 0.965 & 0.0 & \textit{0.301} \\
+\midrule
+\multirow{6}{*}{Fiction} & \multirow{3}{*}{RAG} & 1 & qwen3.5:9b & 0.0 & 0.771 & 0.756 & 0.868 & \textbf{0.42} & 4.95 & 4.73 & 49.9 & 0.999 & 0.0 & \textit{0.844} \\
+ &  & 2 & gpt-5-nano & low & 0.637 & 0.626 & 0.785 & 0.71 & 4.97 & 4.93 & -- & 1.000 & 0.0 & \textit{0.723} \\
+ &  & 3 & llama3.1:8b & 0.1 & 0.566 & 0.522 & 0.895 & 1.25 & 4.96 & 4.81 & 60.7 & 0.999 & 0.0 & \textit{0.502} \\
+\cmidrule(l){2-15}
+ & \multirow{3}{*}{No RAG} & 1 & qwen3.5:9b & 0.2 & \textbf{0.775} & \textbf{0.757} & 0.917 & 0.45 & \textbf{4.98} & \textbf{4.95} & 49.1 & 1.000 & 0.0 & \textit{0.888} \\
+ &  & 2 & gemma4:e4b & 0.0 & 0.710 & 0.685 & \textbf{0.934} & 0.59 & \textbf{4.98} & \textbf{4.95} & \textbf{74.2} & 1.000 & 0.0 & \textit{0.859} \\
+ &  & 3 & gpt-5-nano & low & 0.631 & 0.606 & 0.842 & 0.83 & \textbf{4.98} & 4.94 & -- & 1.000 & 0.0 & \textit{0.622} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\vspace{6pt}
+
+\begin{tabular}{@{}llrllrrr@{\hspace{10pt}}r@{\hspace{10pt}}r@{}}
+\toprule
+\multicolumn{5}{@{}l}{\textbf{(b) Q\&A}} & \multicolumn{3}{c}{Core metrics} & \multicolumn{1}{c}{Gate} & \\
+\cmidrule(lr){6-8} \cmidrule(lr){9-9}
+Style & Context & \# & Model & Setting & Correct.\,$\uparrow$ & Ground.\,$\uparrow$ & Tok/s\,$\uparrow$ & Capped\,\%\,$\downarrow$ & \textit{Score}\,$\uparrow$ \\
+\midrule
+\multirow{6}{*}{Formal} & \multirow{3}{*}{RAG} & 1 & gemma4:e4b & 0.0 & \textbf{4.92} & 4.84 & 72.8 & 0.0 & \textit{0.900} \\
+ &  & 2 & gpt-5-nano & medium & 4.77 & 4.79 & -- & 0.0 & \textit{0.882} \\
+ &  & 3 & gemma4:e2b & 0.7 & 4.79 & 4.70 & 123.0 & 0.0 & \textit{0.828} \\
+\cmidrule(l){2-10}
+ & \multirow{3}{*}{No RAG} & 1 & gpt-5-nano & low & 4.84 & 4.85 & -- & 0.0 & \textit{0.962} \\
+ &  & 2 & gemma4:e4b & 0.2 & 4.88 & \textbf{4.87} & 75.8 & 0.0 & \textit{0.901} \\
+ &  & 3 & gemma4:e2b & 0.7 & 4.73 & 4.85 & \textbf{152.6} & 0.0 & \textit{0.890} \\
+\midrule
+\multirow{6}{*}{Fiction} & \multirow{3}{*}{RAG} & 1 & gpt-5-nano & medium & \textbf{4.93} & \textbf{4.97} & -- & 0.0 & \textit{1.000} \\
+ &  & 2 & gemma3:4b & 0.7 & 4.76 & 4.82 & 92.9 & 0.0 & \textit{0.715} \\
+ &  & 3 & gemma4:e2b & 0.2 & 4.47 & 4.81 & \textbf{156.0} & 0.0 & \textit{0.620} \\
+\cmidrule(l){2-10}
+ & \multirow{3}{*}{No RAG} & 1 & gpt-5-nano & medium & 4.86 & 4.92 & -- & 0.0 & \textit{1.000} \\
+ &  & 2 & gemma4:e2b & 1.0 & 4.02 & 4.78 & 153.4 & 0.0 & \textit{0.575} \\
+ &  & 3 & gemma4:e4b & 0.2 & 4.02 & 4.81 & 77.5 & 0.0 & \textit{0.506} \\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+
+\begin{tabular}{@{}llrllrrr@{\hspace{10pt}}r@{\hspace{10pt}}r@{}}
+\toprule
+\multicolumn{5}{@{}l}{\textbf{(c) Feedback}} & \multicolumn{3}{c}{Core metrics} & & \\
+\cmidrule(lr){6-8}
+Style & Context & \# & Model & Setting & Clarity\,$\uparrow$ & Style\,$\uparrow$ & Tok/s\,$\uparrow$ & Time\,(s)\,$\downarrow$ & \textit{Score}\,$\uparrow$ \\
+\midrule
+\multirow{2}{*}{Formal} & RAG & 1 & ministral-3:8b & 0.1 & \textbf{0.809} & \textbf{0.813} & 20.4 & 23.6 & \textit{1.000} \\
+\cmidrule(l){2-10}
+ & No RAG & 1 & ministral-3:8b & 0.1 & 0.798 & 0.805 & \textbf{21.4} & \textbf{21.0} & \textit{1.000} \\
+\bottomrule
+\end{tabular}
+\end{table}
