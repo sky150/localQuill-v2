@@ -4,11 +4,8 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-<<<<<<< HEAD
 from src.api.routers import chat, documents, files, meta, autocomplete
-=======
 from src.api.routers import chat, documents, files, grammar, meta
->>>>>>> main
 from src.config import VERBOSE
 
 # Uvicorn sets up only its own loggers, so without this the app's logger.info lines are dropped.
